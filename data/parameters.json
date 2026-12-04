@@ -1,0 +1,26 @@
+{
+  "source": "S",
+  "sink": "T",
+  "expected_nodes": 30,
+  "expected_arcs": 113,
+  "selling_price": 25,
+  "minimum_delivery": 225,
+  "capacity_extension_cost": 40,
+  "reinforcement_budget": 8000,
+  "reinforced_arc_count": 2,
+  "selling_price_variation": 0.1,
+  "transport_cost_increase": 0.1,
+  "hours_per_day": 24,
+  "units": {
+    "capacity": "Go/h",
+    "cost": "EUR/Go",
+    "selling_price": "EUR/Go",
+    "minimum_delivery": "Go/h",
+    "capacity_extension_cost": "EUR per added Go/h per day",
+    "reinforcement_budget": "EUR/day"
+  },
+  "assumptions": {
+    "hours_per_day": "Assumed continuous operation; not explicitly stated in brief.",
+    "unit": "One delivered unit is interpreted as one Go."
+  }
+}
