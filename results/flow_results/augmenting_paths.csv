@@ -1,0 +1,5 @@
+iteration,path,bottleneck
+1,S -> A -> C -> T,6
+2,S -> A -> D -> T,4
+3,S -> B -> C -> T,1
+4,S -> B -> D -> T,5

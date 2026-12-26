@@ -1,0 +1,9 @@
+source,target,capacity,flow,remaining_capacity
+A,C,6,6,0
+A,D,4,4,0
+B,C,3,1,2
+B,D,5,5,0
+C,T,7,7,0
+D,T,9,9,0
+S,A,10,10,0
+S,B,8,6,2

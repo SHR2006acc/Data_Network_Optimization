@@ -1,0 +1,11 @@
+
+    FLOW VALIDATION PASSED
+    ----------------------
+    Source: S
+    Sink: T
+    Maximum flow: 16
+    Capacity constraints: PASSED
+    Non-negative flow: PASSED
+    Flow conservation: PASSED
+    Source and sink balance: PASSED
+    

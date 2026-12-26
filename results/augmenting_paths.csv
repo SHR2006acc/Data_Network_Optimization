@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 iteration,path,bottleneck_Go_h
 1,S -> D01 -> K01 -> V01 -> T,67.0
 2,S -> D01 -> K02 -> V01 -> T,13.0
@@ -14,3 +15,10 @@ iteration,path,bottleneck_Go_h
 13,S -> D05 -> K02 -> V05 -> T,35.0
 14,S -> D05 -> K02 -> V07 -> T,32.0
 15,S -> D05 -> K05 -> V02 -> T,9.0
+=======
+iteration,path,bottleneck
+1,S -> A -> C -> T,6
+2,S -> A -> D -> T,4
+3,S -> B -> C -> T,1
+4,S -> B -> D -> T,5
+>>>>>>> d284e5931f0f9408defd6967b7da31eec83a7bc1
