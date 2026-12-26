@@ -38,6 +38,7 @@ from src.sensitivity import (
 )
 from src.validation import validate_flow_on_graph, validate_network
 from src.visualization import (
+    plot_economic_routing,
     plot_margin_vs_price,
     plot_max_flow_and_min_cut,
     plot_network_structure,
@@ -84,6 +85,7 @@ def run_all(
     econ_res = solve_economic(G, params)
     assert econ_res.success and all(econ_res.validation.values()), "Economic LP failed validation."
     export_economic_table(G, econ_res, results_dir / "optimal_flows.csv")
+    plot_economic_routing(G, econ_res, figures_dir / "economic_routing.png")
 
     # ── MEMBER 5: Capacity Reinforcement (Equal-Split & Exact MILP) ───────
     reinf_equal, combo_rows = solve_reinforcement_equal_split(G, params)

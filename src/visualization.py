@@ -108,6 +108,56 @@ def plot_max_flow_and_min_cut(
     return out
 
 
+def plot_economic_routing(
+    G: nx.DiGraph, econ_res: EconomicResult, output_path: Path | str
+) -> Path:
+    """Member 4 figure: Optimal 225 Go/h minimum-cost economic routing subgraph."""
+    out = Path(output_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    pos = _layered_positions(G, "S")
+
+    active_edges = [(u, v) for (u, v), f in econ_res.flows.items() if f > 1e-6]
+    inactive_edges = [(u, v) for (u, v), f in econ_res.flows.items() if f <= 1e-6]
+    active_widths = [1.4 + (econ_res.flows[(u, v)] / 86.0) * 3.0 for (u, v) in active_edges]
+
+    fig, ax = plt.subplots(figsize=(18, 10))
+    node_colors = [
+        "#B45309" if n in ("S", "T") else "#1E293B"
+        for n in G.nodes()
+    ]
+    nx.draw_networkx_nodes(
+        G, pos, node_color=node_colors, node_size=1000, edgecolors="white", linewidths=1.1, ax=ax
+    )
+    nx.draw_networkx_labels(G, pos, font_size=8.5, font_weight="bold", font_color="white", ax=ax)
+
+    nx.draw_networkx_edges(
+        G, pos, edgelist=inactive_edges, edge_color="#CBD5E1", width=0.6, alpha=0.25,
+        arrows=True, arrowsize=8, node_size=1000, ax=ax,
+    )
+    nx.draw_networkx_edges(
+        G, pos, edgelist=active_edges, edge_color="#D97706", width=active_widths, alpha=0.92,
+        arrows=True, arrowsize=12, node_size=1000, ax=ax,
+    )
+
+    edge_labels = {(u, v): f"{econ_res.flows[(u, v)]:.0f}" for (u, v) in active_edges}
+    nx.draw_networkx_edge_labels(
+        G, pos, edge_labels=edge_labels, font_size=8, font_color="#92400E", font_weight="bold", ax=ax
+    )
+
+    ax.set_title(
+        f"Routage économique optimal ({len(active_edges)} arcs actifs / 113) — "
+        f"{econ_res.delivered_flow:.0f} Go/h | Coût {econ_res.transport_cost_per_hour:.0f} €/h | "
+        f"Marge {econ_res.margin_per_hour:.2f} €/h",
+        fontsize=13.5,
+        fontweight="bold",
+    )
+    ax.axis("off")
+    fig.tight_layout()
+    fig.savefig(out, dpi=200, bbox_inches="tight")
+    plt.close(fig)
+    return out
+
+
 def plot_reinforcement_comparison(
     equal_res: ReinforcementResult, milp_res: ReinforcementResult, output_path: Path | str
 ) -> Path:
