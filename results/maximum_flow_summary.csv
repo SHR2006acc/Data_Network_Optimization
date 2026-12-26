@@ -1,0 +1,3 @@
+algorithm,maximum_flow_Go_h,augmentations
+Ford-Fulkerson DFS,379.0,34
+Edmonds-Karp BFS,379.0,15

@@ -1,0 +1,2 @@
+selected_arcs_and_additions,baseline_max_flow_Go_h,reinforced_max_flow_Go_h,gain_Go_h,investment_EUR_day,budget_EUR_day,method
+S->D01 +60 Go/h;S->D03 +140 Go/h,379.0,579.0,200.0,8000.0,8000,integer MILP; exact two arcs; positive additions
