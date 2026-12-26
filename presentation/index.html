@@ -1,0 +1,1349 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Projet 19 — Optimisation d'un Réseau de Données (Flot Maximal &amp; Coupe Minimale)</title>
+<style>
+  :root {
+    --bg: #FFFFFF;
+    --bg-alt: #F6F7F9;
+    --ink: #11141B;
+    --muted: #5A6270;
+    --subtle: #8B93A1;
+    --rule: #E2E6EE;
+    --flow: #1B4D7E;
+    --cut: #C0392B;
+    --gain: #1B6B46;
+    --econ: #9A5B13;
+    --sans: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+    --serif: 'STIX Two Text', 'Cambria Math', 'Times New Roman', Georgia, serif;
+    --mono: 'Cascadia Code', 'Consolas', ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--ink);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+    transition: background-color 0.45s ease;
+  }
+  body.alt-bg { background: var(--bg-alt); }
+
+  #app {
+    position: fixed; inset: 0; overflow: hidden;
+  }
+  #stage {
+    position: absolute; left: 0; top: 0; width: 1920px; height: 1080px;
+    transform-origin: 0 0;
+  }
+
+  /* Full-bleed crisp canvas */
+  #graphCanvas {
+    position: absolute; inset: 0; width: 1920px; height: 1080px;
+    display: block; pointer-events: none; z-index: 1;
+  }
+
+  /* Slide layer */
+  #slides {
+    position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  }
+  .slide {
+    position: absolute; inset: 0;
+    padding: 86px 96px 128px;
+    opacity: 0; pointer-events: none;
+    transform: translateY(14px);
+    transition: opacity 0.42s cubic-bezier(.22,1,.36,1), transform 0.42s cubic-bezier(.22,1,.36,1);
+  }
+  .slide.active {
+    opacity: 1; pointer-events: auto; transform: translateY(0);
+  }
+
+  /* Editorial left column — leaves x: 840..1830 completely open for the live graph */
+  .col-left {
+    width: 690px;
+    display: flex; flex-direction: column; gap: 22px;
+  }
+  .col-wide {
+    width: 1120px;
+    display: flex; flex-direction: column; gap: 24px;
+  }
+
+  .kicker {
+    font-size: 18px; font-weight: 700; letter-spacing: 0.11em;
+    text-transform: uppercase; color: var(--muted);
+  }
+  .kicker b { color: var(--ink); }
+  .kicker.flow { color: var(--flow); }
+  .kicker.cut { color: var(--cut); }
+  .kicker.econ { color: var(--econ); }
+  .kicker.gain { color: var(--gain); }
+
+  h1 {
+    font-size: 74px; font-weight: 800; line-height: 1.04;
+    letter-spacing: -0.028em; color: var(--ink);
+  }
+  h2 {
+    font-size: 52px; font-weight: 780; line-height: 1.07;
+    letter-spacing: -0.024em; color: var(--ink);
+    text-wrap: balance;
+  }
+  p.lead {
+    font-size: 25px; line-height: 1.48; color: var(--muted);
+    max-width: 640px; text-wrap: pretty;
+  }
+  p.note {
+    font-size: 20px; line-height: 1.45; color: var(--subtle);
+    max-width: 620px;
+  }
+
+  /* Mathematical formulas — clean serif, zero card clutter */
+  .fml-block {
+    display: flex; flex-direction: column; gap: 12px;
+    padding: 18px 0 18px 24px;
+    border-left: 3px solid var(--ink);
+    margin: 6px 0;
+  }
+  .fml-block.flow { border-left-color: var(--flow); }
+  .fml-block.cut { border-left-color: var(--cut); }
+  .fml-block.econ { border-left-color: var(--econ); }
+  .fml-block.gain { border-left-color: var(--gain); }
+  .fml {
+    font-family: var(--serif); font-size: 32px; line-height: 1.35;
+    color: var(--ink); white-space: nowrap;
+  }
+  .fml i { font-style: italic; }
+  .fml sub { font-size: 0.6em; vertical-align: -0.25em; }
+  .fml.sm { font-size: 26px; color: var(--muted); }
+
+  /* Tabular KPI row — flat editorial numbers */
+  .kv-row {
+    display: flex; gap: 44px; flex-wrap: wrap;
+    padding-top: 14px; border-top: 1px solid var(--rule);
+  }
+  .kv dt {
+    font-size: 17px; font-weight: 600; letter-spacing: 0.06em;
+    text-transform: uppercase; color: var(--subtle);
+  }
+  .kv dd {
+    font-size: 48px; font-weight: 800; line-height: 1.12;
+    font-variant-numeric: tabular-nums; color: var(--ink); margin-top: 4px;
+  }
+  .kv dd small { font-size: 22px; font-weight: 600; color: var(--muted); margin-left: 4px; }
+  .c-flow { color: var(--flow) !important; }
+  .c-cut { color: var(--cut) !important; }
+  .c-gain { color: var(--gain) !important; }
+  .c-econ { color: var(--econ) !important; }
+
+  /* Hairline tables — print quality, zero background boxes */
+  table.tbl {
+    width: 100%; border-collapse: collapse;
+    font-size: 21px; font-variant-numeric: tabular-nums;
+    margin-top: 6px;
+  }
+  table.tbl th {
+    text-align: left; padding: 10px 0; font-size: 16px;
+    text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--subtle); border-bottom: 2px solid var(--ink);
+  }
+  table.tbl th.num, table.tbl td.num { text-align: right; }
+  table.tbl td {
+    padding: 11px 0; border-bottom: 1px solid var(--rule); color: var(--ink);
+  }
+  table.tbl tr.total td {
+    border-top: 2px solid var(--ink); border-bottom: none;
+    font-weight: 800; font-size: 24px; padding-top: 14px;
+  }
+
+  /* Clean unboxed list */
+  ul.clean {
+    list-style: none; display: grid; gap: 13px; margin-top: 4px;
+  }
+  ul.clean li {
+    font-size: 22px; line-height: 1.42; color: var(--muted);
+    padding-left: 20px; position: relative;
+  }
+  ul.clean li::before {
+    content: ''; position: absolute; left: 0; top: 12px;
+    width: 7px; height: 2px; background: var(--ink);
+  }
+  ul.clean li b { color: var(--ink); font-weight: 700; }
+
+  /* Member roster on cover */
+  .roster {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px 32px;
+    padding-top: 20px; border-top: 1px solid var(--rule); margin-top: 8px;
+    width: 720px;
+  }
+  .roster div { display: flex; flex-direction: column; gap: 2px; font-size: 18px; line-height: 1.3; }
+  .roster strong { color: var(--ink); font-weight: 750; font-size: 20px; }
+  .roster span { color: var(--muted); font-size: 17px; }
+
+  /* Live path / animation caption below graph (right side) */
+  .graph-caption {
+    position: absolute; left: 860px; right: 96px; top: 86px;
+    display: flex; justify-content: space-between; align-items: baseline;
+    border-bottom: 1px solid var(--rule); padding-bottom: 12px;
+    font-size: 19px; color: var(--muted); pointer-events: none;
+  }
+  .graph-caption strong { color: var(--ink); font-weight: 700; }
+  .graph-caption .mono { font-family: var(--mono); font-size: 18px; color: var(--flow); }
+
+  /* Inline toggle buttons (e.g. Equal-Split vs MILP, or Play/Step) */
+  .seg-btns {
+    display: inline-flex; gap: 8px; margin-top: 6px;
+  }
+  .seg-btn {
+    background: transparent; border: 1px solid var(--rule); color: var(--muted);
+    padding: 8px 16px; border-radius: 6px; font-size: 18px; font-weight: 600;
+    cursor: pointer; transition: all 0.2s;
+  }
+  .seg-btn:hover { border-color: var(--ink); color: var(--ink); }
+  .seg-btn.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+
+  /* Live simulator controls (Slide 15) */
+  .sim-panel {
+    display: grid; gap: 22px; margin-top: 8px;
+  }
+  .slider-row { display: grid; gap: 8px; }
+  .slider-head {
+    display: flex; justify-content: space-between; font-size: 21px;
+  }
+  .slider-head output { font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ink); }
+  .slider-row input[type=range] {
+    width: 100%; height: 6px; appearance: none; -webkit-appearance: none;
+    background: var(--rule); border-radius: 3px; cursor: pointer;
+  }
+  .slider-row input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%;
+    background: var(--ink); border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.28);
+  }
+
+  /* 6-Member architecture row (Slide 17) */
+  .arch-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px 44px;
+    margin-top: 12px; width: 1728px;
+  }
+  .arch-item {
+    border-top: 2px solid var(--ink); padding-top: 14px;
+  }
+  .arch-item .idx { font-size: 16px; font-weight: 700; color: var(--subtle); letter-spacing: 0.08em; text-transform: uppercase; }
+  .arch-item h3 { font-size: 26px; font-weight: 750; margin: 6px 0 6px; color: var(--ink); }
+  .arch-item code { font-family: var(--mono); font-size: 17px; color: var(--flow); display: block; margin-bottom: 8px; }
+  .arch-item p { font-size: 20px; line-height: 1.4; color: var(--muted); }
+
+  /* Bottom 6-member segmented navigation bar (inspired by presentation-prof.html) */
+  #nav {
+    position: absolute; left: 96px; right: 96px; bottom: 28px; z-index: 10;
+    display: grid; grid-template-columns: repeat(6, 1fr); gap: 24px;
+    transition: opacity 0.35s ease;
+  }
+  #nav.hidden { opacity: 0; pointer-events: none; }
+  #nav button {
+    all: unset; cursor: pointer; display: grid; gap: 8px;
+    font-size: 17px; font-weight: 600; color: var(--subtle); padding: 4px 0;
+  }
+  #nav button:hover { color: var(--ink); }
+  #nav button[data-on] { color: var(--ink); font-weight: 750; }
+  #nav i { display: flex; gap: 4px; }
+  #nav b { flex: 1; height: 4px; border-radius: 2px; background: var(--rule); transition: background-color 0.25s; }
+  #nav b[data-done] { background: #94A3B8; }
+  #nav b[data-on] { background: var(--ink); }
+
+  /* Subtle hover-only top-right tools */
+  #tools {
+    position: absolute; right: 28px; top: 22px; z-index: 20;
+    display: flex; gap: 6px; opacity: 0; transition: opacity 0.25s;
+  }
+  body.mouse #tools, #tools:focus-within { opacity: 1; }
+  #tools button {
+    all: unset; cursor: pointer; font-size: 15px; font-weight: 600;
+    padding: 8px 14px; border-radius: 6px;
+    background: rgba(17, 20, 27, 0.06); color: var(--ink);
+  }
+  #tools button:hover { background: var(--ink); color: #fff; }
+  .mono { font-family: var(--mono); }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <canvas id="graphCanvas" width="1920" height="1080"></canvas>
+    <div id="slides">
+
+      <!-- SLIDE 1: COVER -->
+      <section class="slide active" data-mode="cover" data-member="-1">
+        <div class="col-left" style="padding-top: 28px; width: 720px;">
+          <div class="kicker" style="font-size:16px; letter-spacing:0.08em; white-space:nowrap;"><b>Projet 19</b> &bull; Recherche Opérationnelle &bull; ENSAM Casablanca (IAGI)</div>
+          <h1>Optimisation d’un réseau de données :<br>flot maximal &amp; coupe minimale.</h1>
+          <p class="lead">Étude complète d’un réseau de transport orienté en cinq couches — de la modélisation topologique jusqu’au renforcement MILP et à l’analyse de sensibilité.</p>
+          <div class="roster">
+            <div><strong>Htalal Mohamed Rayan</strong><span>Modélisation &amp; validation</span></div>
+            <div><strong>Marouan Ahem</strong><span>Ford–Fulkerson (DFS)</span></div>
+            <div><strong>Koukab Wiam</strong><span>Edmonds–Karp &amp; coupe min.</span></div>
+            <div><strong>Akioud Rayan</strong><span>Modèle économique PL</span></div>
+            <div><strong>Harir Ibtissam</strong><span>Renforcement (MILP)</span></div>
+            <div><strong>Ilyasse Makaoui</strong><span>Analyse de sensibilité</span></div>
+          </div>
+          <div class="kv-row" style="margin-top:10px;">
+            <dl class="kv"><dt>Nœuds</dt><dd>30</dd></dl>
+            <dl class="kv"><dt>Arcs</dt><dd>113</dd></dl>
+            <dl class="kv"><dt>Flot max</dt><dd class="c-flow">379<small>Go/h</small></dd></dl>
+            <dl class="kv"><dt>Renforcé</dt><dd class="c-gain">579<small>Go/h</small></dd></dl>
+          </div>
+        </div>
+      </section>
+
+      <!-- SLIDE 2: M1 - STRUCTURE EN COUCHES -->
+      <section class="slide" data-mode="layers" data-member="0">
+        <div class="graph-caption"><span>Topologie réelle : <strong>30 nœuds, 113 arcs orientés</strong></span><span class="mono">S &rarr; D(5) &rarr; K(12) &rarr; V(11) &rarr; T</span></div>
+        <div class="col-left">
+          <div class="kicker"><b>Htalal Mohamed Rayan</b> &bull; Modélisation du réseau</div>
+          <h2>Un graphe orienté acyclique en cinq couches.</h2>
+          <p class="lead">Les données quittent la source <b>S</b>, traversent trois couches de traitement (<b>D</b>, <b>K</b>, <b>V</b>) et sont livrées au puits <b>T</b>. Chaque arc porte une capacité (Go/h) et un coût (€/Go).</p>
+          <table class="tbl">
+            <thead><tr><th>Couche</th><th>Transition</th><th class="num">Arcs</th><th class="num">Cap. totale</th></tr></thead>
+            <tbody>
+              <tr><td>Ingestion</td><td>S &rarr; D01..D05</td><td class="num">5</td><td class="num">379 Go/h</td></tr>
+              <tr><td>Distribution</td><td>D &rarr; K01..K12</td><td class="num">32</td><td class="num">2 369 Go/h</td></tr>
+              <tr><td>Cœur</td><td>K &rarr; V01..V11</td><td class="num">65</td><td class="num">4 532 Go/h</td></tr>
+              <tr><td>Livraison</td><td>V &rarr; T</td><td class="num">11</td><td class="num">723 Go/h</td></tr>
+              <tr class="total"><td>Total</td><td>DAG vérifié</td><td class="num">113</td><td class="num">8 003 Go/h</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- SLIDE 3: M1 - VALIDATION & PARAMETRES -->
+      <section class="slide" data-mode="validation" data-member="0">
+        <div class="graph-caption"><span>Contrôles d'intégrité sur <strong>data/network.csv</strong></span><span class="mono">0 doublon &bull; 100 % accessible</span></div>
+        <div class="col-left">
+          <div class="kicker"><b>Htalal Mohamed Rayan</b> &bull; Validation &amp; paramètres canoniques</div>
+          <h2>Une seule source de données, validée avant tout calcul.</h2>
+          <ul class="clean">
+            <li><b>Schéma strict</b> : rejet automatique des arcs dupliqués, boucles et capacités &le; 0.</li>
+            <li><b>Connectivité</b> : degré entrant nul en S, degré sortant nul en T, chaque sommet intermédiaire est sur un chemin S &rarr; T.</li>
+            <li><b>Immutabilité</b> : les scénarios opèrent toujours sur des copies du graphe.</li>
+          </ul>
+          <table class="tbl" style="margin-top:8px;">
+            <thead><tr><th>Paramètre officiel</th><th class="num">Valeur</th></tr></thead>
+            <tbody>
+              <tr><td>Prix de vente unitaire</td><td class="num">25 €/Go</td></tr>
+              <tr><td>Livraison contractuelle minimale</td><td class="num">225 Go/h</td></tr>
+              <tr><td>Coût d'extension de capacité</td><td class="num">40 € / (Go/h) / jour</td></tr>
+              <tr><td>Budget de renforcement (2 arcs)</td><td class="num">8 000 €/jour</td></tr>
+              <tr><td>Durée journalière (convention explicite)</td><td class="num">24 h/jour</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- SLIDE 4: M2 - FORD-FULKERSON DFS -->
+      <section class="slide" data-mode="dfs" data-member="1">
+        <div class="graph-caption"><span id="dfsTitle">Animation DFS — <strong>Chemins augmentants réels</strong></span><span id="dfsMeta" class="mono">Itération 01 / 20</span></div>
+        <div class="col-left">
+          <div class="kicker flow"><b>Marouan Ahem</b> &bull; Algorithme de Ford–Fulkerson (DFS)</div>
+          <h2>Augmenter le flot pas à pas sur le graphe résiduel.</h2>
+          <p class="lead">À chaque itération, un parcours en profondeur (DFS) cherche un chemin augmentant de <b>S</b> à <b>T</b> de capacité résiduelle positive, puis met à jour les arcs directs et inverses.</p>
+          <div class="fml-block flow">
+            <div class="fml">&Delta; = min<sub>(<i>u,v</i>)&isin;<i>P</i></sub> <i>r</i>(<i>u, v</i>)</div>
+            <div class="fml sm"><i>r</i>(<i>u,v</i>) &larr; <i>r</i>(<i>u,v</i>) &minus; &Delta; &nbsp;&nbsp;;&nbsp;&nbsp; <i>r</i>(<i>v,u</i>) &larr; <i>r</i>(<i>v,u</i>) + &Delta;</div>
+          </div>
+          <div class="seg-btns">
+            <button class="seg-btn on" id="btnDfsPlay">Pause</button>
+            <button class="seg-btn" id="btnDfsStep">Itération suivante</button>
+          </div>
+          <p class="note">Les arcs inverses permettent d'annuler un routage localement sous-optimal — vérifié par test unitaire sur un graphe diamant.</p>
+        </div>
+      </section>
+
+      <!-- SLIDE 5: M2 - VALIDATION & COMPLEXITE -->
+      <section class="slide" data-mode="dfs_final" data-member="1">
+        <div class="graph-caption"><span>État final Ford–Fulkerson — <strong>Arcs actifs et saturés</strong></span><span class="mono">Flot = 379 Go/h &bull; Écart NetworkX = 0</span></div>
+        <div class="col-left">
+          <div class="kicker flow"><b>Marouan Ahem</b> &bull; Résultats &amp; complexité</div>
+          <h2>379 Go/h atteints en 20 augmentations DFS.</h2>
+          <p class="lead">Le débit maximal dépasse de <b>+154 Go/h</b> l'exigence contractuelle minimale de 225 Go/h. La solution satisfait exactement les trois axiomes d'un flot réalisable.</p>
+          <div class="kv-row">
+            <dl class="kv"><dt>Flot maximal</dt><dd class="c-flow">379<small>Go/h</small></dd></dl>
+            <dl class="kv"><dt>Augmentations</dt><dd>20</dd></dl>
+            <dl class="kv"><dt>Marge contrat</dt><dd class="c-gain">+154<small>Go/h</small></dd></dl>
+          </div>
+          <ul class="clean">
+            <li><b>Conservation</b> : &sum; entrant = &sum; sortant sur les 28 nœuds intermédiaires.</li>
+            <li><b>Capacités</b> : 0 &le; <i>f</i>(<i>u,v</i>) &le; <i>u</i>(<i>u,v</i>) vérifié sur les 113 arcs.</li>
+            <li><b>Complexité</b> : <i>O</i>(<i>E</i> &middot; |<i>f</i>*|) pour capacités entières (pseudo-polynomiale).</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- SLIDE 6: M3 - EDMONDS-KARP BFS -->
+      <section class="slide" data-mode="bfs" data-member="2">
+        <div class="graph-caption"><span id="bfsTitle">Animation BFS — <strong>Plus courts chemins augmentants</strong></span><span id="bfsMeta" class="mono">Itération 01 / 15</span></div>
+        <div class="col-left">
+          <div class="kicker flow"><b>Koukab Wiam</b> &bull; Algorithme d’Edmonds–Karp (BFS)</div>
+          <h2>En largeur, 15 itérations suffisent — complexité garantie.</h2>
+          <p class="lead">En choisissant toujours le chemin augmentant le plus court en nombre d'arcs (BFS), la complexité devient fortement polynomiale et indépendante des capacités.</p>
+          <table class="tbl">
+            <thead><tr><th>Critère</th><th>Ford–Fulkerson</th><th>Edmonds–Karp</th></tr></thead>
+            <tbody>
+              <tr><td>Parcours</td><td>DFS (profondeur)</td><td>BFS (largeur)</td></tr>
+              <tr><td>Complexité</td><td><i>O</i>(<i>E</i> &middot; |<i>f</i>*|)</td><td><i>O</i>(<i>V</i> &middot; <i>E</i>&sup2;)</td></tr>
+              <tr><td>Itérations</td><td>20</td><td>15</td></tr>
+              <tr class="total"><td>Flot maximal</td><td class="c-flow">379 Go/h</td><td class="c-flow">379 Go/h</td></tr>
+            </tbody>
+          </table>
+          <div class="seg-btns">
+            <button class="seg-btn on" id="btnBfsPlay">Pause</button>
+            <button class="seg-btn" id="btnBfsStep">Itération suivante</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- SLIDE 7: M3 - COUPE MINIMALE PARTITION -->
+      <section class="slide" data-mode="mincut" data-member="2">
+        <div class="graph-caption"><span>Coupe minimale — <strong>Partition X = {S} | X&#772; = V \ {S}</strong></span><span class="mono" style="color:var(--cut)">5 arcs critiques saturés</span></div>
+        <div class="col-left">
+          <div class="kicker cut"><b>Koukab Wiam</b> &bull; Graphe résiduel &amp; coupe minimale</div>
+          <h2>À l'optimum, plus aucun sommet n'est atteignable depuis S.</h2>
+          <p class="lead">Un parcours BFS sur les arcs résiduels strictement positifs isole l'ensemble <i>X</i> = {<i>S</i>}. La frontière (<i>X</i>, <i>X&#772;</i>) est entièrement constituée des 5 arcs sortants de la source.</p>
+          <div class="fml-block cut">
+            <div class="fml"><i>X</i> = { <i>S</i> } &nbsp;&nbsp;;&nbsp;&nbsp; |<i>X&#772;</i>| = 29 sommets</div>
+            <div class="fml sm"><i>c</i>(<i>X</i>, <i>X&#772;</i>) = &sum;<sub><i>u</i>&isin;<i>X</i>, <i>v</i>&isin;<i>X&#772;</i></sub> <i>u</i>(<i>u,v</i>) = 379 Go/h</div>
+          </div>
+          <p class="note">Ne pas confondre les <b>arcs saturés</b> (dépendants du flot choisi) et la <b>coupe minimale</b>, seul certificat mathématique du goulot d'étranglement absolu.</p>
+        </div>
+      </section>
+
+      <!-- SLIDE 8: M3 - TABLEAU COUPE MINIMALE -->
+      <section class="slide" data-mode="mincut_labels" data-member="2">
+        <div class="graph-caption"><span>Vérification du théorème — <strong>Flot Max = Coupe Min = 379 Go/h</strong></span><span class="mono" style="color:var(--cut)">Certificat d'optimalité</span></div>
+        <div class="col-left">
+          <div class="kicker cut"><b>Koukab Wiam</b> &bull; Goulot d'étranglement absolu</div>
+          <h2>Cinq arcs plafonnent tout le réseau à 379 Go/h.</h2>
+          <table class="tbl">
+            <thead><tr><th>Arc de coupe</th><th class="num">Capacité</th><th class="num">Coût unit.</th><th class="num">Saturation</th></tr></thead>
+            <tbody>
+              <tr><td>S &rarr; D01</td><td class="num">86 Go/h</td><td class="num">9 €/Go</td><td class="num c-cut">100 %</td></tr>
+              <tr><td>S &rarr; D02</td><td class="num">83 Go/h</td><td class="num">11 €/Go</td><td class="num c-cut">100 %</td></tr>
+              <tr><td>S &rarr; D03</td><td class="num">66 Go/h</td><td class="num">13 €/Go</td><td class="num c-cut">100 %</td></tr>
+              <tr><td>S &rarr; D04</td><td class="num">62 Go/h</td><td class="num">15 €/Go</td><td class="num c-cut">100 %</td></tr>
+              <tr><td>S &rarr; D05</td><td class="num">82 Go/h</td><td class="num">17 €/Go</td><td class="num c-cut">100 %</td></tr>
+              <tr class="total"><td>Capacité de coupe</td><td class="num c-cut">379 Go/h</td><td class="num">—</td><td class="num">= f*</td></tr>
+            </tbody>
+          </table>
+          <p class="note" style="margin-top:8px;">Conséquence directe pour Harir Ibtissam : tout renforcement hors de la couche S&rarr;D produit un gain nul.</p>
+        </div>
+      </section>
+
+      <!-- SLIDE 9: M4 - FORMULATION ECONOMIQUE -->
+      <section class="slide" data-mode="econ_setup" data-member="3">
+        <div class="graph-caption"><span>Programmation Linéaire — <strong>113 variables, 28 lois de Kirchhoff</strong></span><span class="mono" style="color:var(--econ)">Solveur SciPy / HiGHS</span></div>
+        <div class="col-left">
+          <div class="kicker econ"><b>Akioud Rayan</b> &bull; Formulation économique (PL)</div>
+          <h2>Maximiser la marge nette, pas le volume brut.</h2>
+          <p class="lead">Le revenu n'est perçu qu'en <b>T</b> (25 €/Go), mais chaque arc utilisé génère un coût de transport. Le programme linéaire arbitre entre recette et coût sur les 113 arcs.</p>
+          <div class="fml-block econ">
+            <div class="fml">max <i>Z</i> = 25 &sum;<sub>(<i>i,T</i>)</sub> <i>x<sub>iT</sub></i> &minus; &sum;<sub>(<i>i,j</i>)&isin;<i>A</i></sub> <i>c<sub>ij</sub> x<sub>ij</sub></i></div>
+            <div class="fml sm"><i>A</i><sub>eq</sub> <b>x</b> = <b>0</b> &nbsp; (<i>A</i><sub>eq</sub> &isin; &Ropf;<sup>28&times;113</sup>)</div>
+            <div class="fml sm">&sum;<sub>(<i>i,T</i>)</sub> <i>x<sub>iT</sub></i> &ge; 225 &nbsp; ; &nbsp; 0 &le; <i>x<sub>ij</sub></i> &le; <i>u<sub>ij</sub></i></div>
+          </div>
+          <p class="note">Implémentation matricielle générique dans <span class="mono">src/economic_model.py</span> et déroulé complet dans <span class="mono">notebooks/member_4.ipynb</span>.</p>
+        </div>
+      </section>
+
+      <!-- SLIDE 10: M4 - ROUTAGE OPTIMAL 225 GO/H -->
+      <section class="slide" data-mode="econ_opt" data-member="3">
+        <div class="graph-caption"><span>Routage optimal HiGHS — <strong>25 arcs actifs sur 113</strong></span><span class="mono" style="color:var(--econ)">Livraison = 225 Go/h &bull; Coût = 6 560 €/h</span></div>
+        <div class="col-left">
+          <div class="kicker econ"><b>Akioud Rayan</b> &bull; Résultats HiGHS</div>
+          <h2>L'optimum économique livre exactement 225 Go/h.</h2>
+          <p class="lead">Seuls 25 arcs à bas coût sont activés. Le réseau évite les liaisons onéreuses tout en respectant strictement la conservation et le contrat minimal.</p>
+          <div class="kv-row">
+            <dl class="kv"><dt>Débit livré</dt><dd class="c-econ">225<small>Go/h</small></dd></dl>
+            <dl class="kv"><dt>Revenu</dt><dd>5 625<small>€/h</small></dd></dl>
+            <dl class="kv"><dt>Coût transport</dt><dd>6 560<small>€/h</small></dd></dl>
+          </div>
+          <div class="kv-row">
+            <dl class="kv"><dt>Marge horaire</dt><dd class="c-cut">&minus;935<small>€/h</small></dd></dl>
+            <dl class="kv"><dt>Marge / jour (24h*)</dt><dd class="c-cut">&minus;22 440<small>€/j</small></dd></dl>
+          </div>
+          <p class="note">*Extrapolation journalière selon la convention explicite de 24 h/jour configurée dans <span class="mono">parameters.json</span>.</p>
+        </div>
+      </section>
+
+      <!-- SLIDE 11: M4 - INTERPRETATION ECONOMIQUE -->
+      <section class="slide" data-mode="econ_compare" data-member="3">
+        <div class="graph-caption"><span>Contraste — <strong>Flot maximal (379) vs Optimum économique (225)</strong></span><span class="mono" style="color:var(--econ)">Coût moyen = 29,16 €/Go</span></div>
+        <div class="col-left">
+          <div class="kicker econ"><b>Akioud Rayan</b> &bull; Interprétation managériale</div>
+          <h2>Pourquoi ne pas exploiter les 379 Go/h ?</h2>
+          <p class="lead">Sur le chemin le moins coûteux de bout en bout, acheminer 1 Go coûte en moyenne <b>29,16 €</b> (6 560 / 225), soit <b>4,16 €/Go de plus</b> que le prix de vente (25 €).</p>
+          <ul class="clean">
+            <li><b>Contrainte active</b> : sans l'obligation contractuelle (&ge; 225 Go/h), l'optimum économique serait nul.</li>
+            <li><b>Effet volume</b> : augmenter la livraison au-delà de 225 Go/h mobilise des arcs encore plus chers et aggrave la perte.</li>
+            <li><b>Vérification</b> : résidus de conservation, de contrat, de bornes et d'objectif tous &lt; 10<sup>&minus;7</sup>.</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- SLIDE 12: M5 - MODELISATION RENFORCEMENT -->
+      <section class="slide" data-mode="reinforce_milp" data-member="4">
+        <div class="graph-caption"><span id="reinfCaption">Renforcement MILP — <strong>S&rarr;D01 (+199) et S&rarr;D03 (+1)</strong></span><span class="mono" style="color:var(--gain)">Budget utilisé : 8 000 / 8 000 €/j</span></div>
+        <div class="col-left">
+          <div class="kicker gain"><b>Harir Ibtissam</b> &bull; Renforcement de capacité (MILP)</div>
+          <h2>Investir 8 000 €/jour sur exactement deux arcs saturés.</h2>
+          <p class="lead">À 40 € par Go/h ajouté et par jour, le budget finance <b>+200 Go/h</b>. Un programme linéaire mixte (MILP) choisit simultanément les deux arcs (<i>y<sub>a</sub></i> &isin; {0,1}) et leurs extensions entières (<i>x<sub>a</sub></i>).</p>
+          <div class="fml-block gain">
+            <div class="fml">max <i>F</i> &nbsp; s.c. &nbsp; &sum; <i>y<sub>a</sub></i> = 2 &nbsp;;&nbsp; 40 &sum; <i>x<sub>a</sub></i> &le; 8 000</div>
+            <div class="fml sm"><i>y<sub>a</sub></i> &le; <i>x<sub>a</sub></i> &le; 200 <i>y<sub>a</sub></i> &nbsp;;&nbsp; <i>f<sub>a</sub></i> &le; <i>u<sub>a</sub></i> + <i>x<sub>a</sub></i></div>
+          </div>
+          <div class="seg-btns">
+            <button class="seg-btn on" id="btnReinfMilp">MILP (199 + 1)</button>
+            <button class="seg-btn" id="btnReinfEq">Partage égal (100 + 100)</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- SLIDE 13: M5 - COMPARAISON AVANT / APRES -->
+      <section class="slide" data-mode="reinforce_compare" data-member="4">
+        <div class="graph-caption"><span>Vérification indépendante Edmonds–Karp — <strong>379 &rarr; 579 Go/h</strong></span><span class="mono" style="color:var(--gain)">Gain : +200 Go/h (+52,77 %)</span></div>
+        <div class="col-left">
+          <div class="kicker gain"><b>Harir Ibtissam</b> &bull; Impact sur le débit maximal</div>
+          <h2>+52,77 % de capacité globale, prouvé optimal.</h2>
+          <p class="lead">Les deux scénarios (partage égal 100/100 et MILP exact 199/1) saturent intégralement le budget sur deux arcs de la coupe source et atteignent le même plafond de <b>579 Go/h</b>.</p>
+          <table class="tbl">
+            <thead><tr><th>Indicateur</th><th class="num">Avant</th><th class="num">Après</th><th class="num">Évolution</th></tr></thead>
+            <tbody>
+              <tr><td>Flot maximal</td><td class="num">379 Go/h</td><td class="num c-gain">579 Go/h</td><td class="num c-gain">+200 Go/h</td></tr>
+              <tr><td>Marge vs contrat (225)</td><td class="num">+154 Go/h</td><td class="num">+354 Go/h</td><td class="num">+130 %</td></tr>
+              <tr><td>Coût d'extension</td><td class="num">0 €/j</td><td class="num">8 000 €/j</td><td class="num">100 % budget</td></tr>
+            </tbody>
+          </table>
+          <p class="note" style="margin-top:8px;">Note : l'objectif de renforcement maximise la capacité technique (débit), mesure distincte de la marge opérationnelle horaire.</p>
+        </div>
+      </section>
+
+      <!-- SLIDE 14: M6 - SENSIBILITE PRIX & COUTS -->
+      <section class="slide" data-mode="sens_price" data-member="5">
+        <div class="graph-caption"><span>Courbe exacte SciPy/HiGHS — <strong>Marge horaire &amp; débit selon le prix</strong></span><span class="mono" style="color:var(--cut)">Seuil : 29,16 €/Go</span></div>
+        <div class="col-left">
+          <div class="kicker"><b>Ilyasse Makaoui</b> &bull; Sensibilité aux prix &amp; coûts</div>
+          <h2>La rentabilité bascule exactement à 29,16 €/Go.</h2>
+          <p class="lead">Tant que le tarif reste sous le coût marginal, la livraison reste figée à 225 Go/h et la marge varie linéairement (&Delta;<i>Z</i> = 225 &times; &Delta;<i>p</i>).</p>
+          <table class="tbl">
+            <thead><tr><th>Scénario</th><th class="num">Prix</th><th class="num">Marge €/h</th><th class="num">Marge €/j (24h)</th></tr></thead>
+            <tbody>
+              <tr><td>Référence</td><td class="num">25,00 €</td><td class="num c-cut">&minus;935,00 €</td><td class="num">&minus;22 440 €</td></tr>
+              <tr><td>Prix &minus;10 %</td><td class="num">22,50 €</td><td class="num c-cut">&minus;1 497,50 €</td><td class="num">&minus;35 940 €</td></tr>
+              <tr><td>Prix +10 %</td><td class="num">27,50 €</td><td class="num c-econ">&minus;372,50 €</td><td class="num">&minus;8 940 €</td></tr>
+              <tr><td>Coûts +10 %</td><td class="num">25,00 €</td><td class="num c-cut">&minus;1 591,00 €</td><td class="num">&minus;38 184 €</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- SLIDE 15: M6 - SIMULATEUR INTERACTIF -->
+      <section class="slide" data-mode="sens_sim" data-member="5">
+        <div class="graph-caption"><span>Simulateur en direct — <strong>Réponse économique instantanée</strong></span><span id="simStatus" class="mono">Régime déficitaire</span></div>
+        <div class="col-left">
+          <div class="kicker"><b>Ilyasse Makaoui</b> &bull; Exploration interactive</div>
+          <h2>Tester un changement de tarif ou de coûts en direct.</h2>
+          <div class="sim-panel">
+            <div class="slider-row">
+              <div class="slider-head"><label for="slPrice">Prix de vente (€/Go)</label><output id="outPrice">25,00 €</output></div>
+              <input id="slPrice" type="range" min="20" max="36" step="0.25" value="25">
+            </div>
+            <div class="slider-row">
+              <div class="slider-head"><label for="slCost">Variation des coûts de transport</label><output id="outCost">+0 %</output></div>
+              <input id="slCost" type="range" min="-20" max="25" step="1" value="0">
+            </div>
+            <div class="seg-btns">
+              <button class="seg-btn on" data-preset="ref">Référence (25 €)</button>
+              <button class="seg-btn" data-preset="be">Seuil (29,16 €)</button>
+              <button class="seg-btn" data-preset="up">Tarif 32 €</button>
+            </div>
+          </div>
+          <div class="kv-row" style="margin-top:8px;">
+            <dl class="kv"><dt>Marge horaire</dt><dd id="simMarginH" class="c-cut">&minus;935<small>€/h</small></dd></dl>
+            <dl class="kv"><dt>Marge / jour (24h)</dt><dd id="simMarginD" class="c-cut">&minus;22 440<small>€/j</small></dd></dl>
+            <dl class="kv"><dt>Seuil requis</dt><dd id="simBE">29,16<small>€/Go</small></dd></dl>
+          </div>
+        </div>
+      </section>
+
+      <!-- SLIDE 16: M6 - RESILIENCE & PANNES -->
+      <section class="slide" data-mode="sens_outage" data-member="5">
+        <div class="graph-caption"><span>Simulation de panne sur 113 arcs — <strong>Vulnérabilité de la couche S&rarr;D</strong></span><span class="mono" style="color:var(--cut)">5 arcs critiques / 113</span></div>
+        <div class="col-left">
+          <div class="kicker cut"><b>Ilyasse Makaoui</b> &bull; Résilience &amp; hypothèse statique</div>
+          <h2>Seule une panne en sortie de S impacte immédiatement le débit.</h2>
+          <p class="lead">Tester la panne totale (0 %) puis &plusmn;10 % sur chacun des 113 arcs montre une forte redondance interne (couches D–K–V : perte nulle), mais une exposition directe sur les 5 arcs S&rarr;D.</p>
+          <table class="tbl">
+            <thead><tr><th>Arc en panne</th><th class="num">Flot résiduel</th><th class="num">Perte</th></tr></thead>
+            <tbody>
+              <tr><td>S &rarr; D01</td><td class="num">293 Go/h</td><td class="num c-cut">&minus;86 Go/h</td></tr>
+              <tr><td>S &rarr; D02</td><td class="num">296 Go/h</td><td class="num c-cut">&minus;83 Go/h</td></tr>
+              <tr><td>S &rarr; D05</td><td class="num">297 Go/h</td><td class="num c-cut">&minus;82 Go/h</td></tr>
+              <tr><td>S &rarr; D03 / D04</td><td class="num">313 / 317 Go/h</td><td class="num c-cut">&minus;66 / &minus;62 Go/h</td></tr>
+            </tbody>
+          </table>
+          <p class="note">Hypothèse de base : les capacités sont constantes par scénario ; en exploitation réelle, des pannes corrélées ou pics horaires nécessiteraient un modèle dynamique.</p>
+        </div>
+      </section>
+
+      <!-- SLIDE 17: ARCHITECTURE & RECOMMANDATIONS -->
+      <section class="slide" data-mode="blank" data-member="5">
+        <div style="display:flex; flex-direction:column; gap:26px;">
+          <div class="kicker"><b>Synthèse</b> &bull; Pipeline unifié &amp; décisions stratégiques</div>
+          <h2>Six modules intégrés, trois recommandations prioritaires.</h2>
+          <div class="arch-grid">
+            <div class="arch-item"><div class="idx">Htalal Mohamed Rayan</div><h3>Données &amp; graphe</h3><code>src/data_loader.py &bull; validation.py</code><p>Chargement unique, validation stricte des 30 nœuds et 113 arcs.</p></div>
+            <div class="arch-item"><div class="idx">Marouan Ahem</div><h3>Ford–Fulkerson</h3><code>src/flow/ford_fulkerson.py</code><p>DFS itératif déterministe : 379 Go/h en 20 augmentations.</p></div>
+            <div class="arch-item"><div class="idx">Koukab Wiam</div><h3>Edmonds–Karp &amp; coupe</h3><code>edmonds_karp.py &bull; min_cut.py</code><p>BFS (15 itérations) et certificat de coupe {S} = 379 Go/h.</p></div>
+            <div class="arch-item"><div class="idx">Akioud Rayan</div><h3>Modèle économique</h3><code>src/economic_model.py &bull; member_4.ipynb</code><p>PL SciPy/HiGHS : 225 Go/h, coût 6 560 €/h, marge &minus;935 €/h.</p></div>
+            <div class="arch-item"><div class="idx">Harir Ibtissam</div><h3>Renforcement</h3><code>src/reinforcement.py</code><p>Partage égal et MILP exact (HiGHS) : 579 Go/h (+52,77 %).</p></div>
+            <div class="arch-item"><div class="idx">Ilyasse Makaoui</div><h3>Sensibilité</h3><code>src/sensitivity.py &bull; main.py</code><p>Seuil 29,16 €/Go, pannes unitaires et 24/24 tests pytest.</p></div>
+          </div>
+          <div class="kv-row" style="margin-top:10px; gap:56px;">
+            <dl class="kv" style="max-width:520px;"><dt>1. Tarification</dt><dd style="font-size:26px;font-weight:700;line-height:1.35;">Renégocier au-delà de <span class="c-gain" style="white-space:nowrap;">29,16&nbsp;€/Go</span> <span style="white-space:nowrap;">(+16,6&nbsp;%)</span> ou réduire les coûts <span style="white-space:nowrap;">&gt;&nbsp;14,3&nbsp;%</span>.</dd></dl>
+            <dl class="kv" style="max-width:520px;"><dt>2. Résilience</dt><dd style="font-size:26px;font-weight:700;line-height:1.35;">Sécuriser en priorité la couche <span class="c-cut">S &rarr; D</span>, seul goulot sans redondance.</dd></dl>
+            <dl class="kv" style="max-width:520px;"><dt>3. Capacité</dt><dd style="font-size:26px;font-weight:700;line-height:1.35;">Déployer le renforcement (<span class="c-gain">579 Go/h</span>) une fois la marge unitaire positive.</dd></dl>
+          </div>
+        </div>
+      </section>
+
+      <!-- SLIDE 18: CLOSING -->
+      <section class="slide" data-mode="cover" data-member="-1">
+        <div class="col-left" style="padding-top: 160px;">
+          <div class="kicker"><b>Projet 19</b> &bull; ENSAM Casablanca &bull; IAGI</div>
+          <h1 style="font-size:128px; letter-spacing:-0.04em;">Merci.</h1>
+          <p class="lead">Démonstration en direct disponible via <span class="mono">python main.py</span>, <span class="mono">pytest -v</span> et <span class="mono">notebooks/member_4.ipynb</span>.</p>
+        </div>
+      </section>
+
+    </div>
+
+    <nav id="nav" class="hidden" aria-label="Navigation par membre"></nav>
+    <div id="tools">
+      <button id="btnPrev">&larr; Précédent</button>
+      <button id="btnNext">Suivant &rarr;</button>
+      <button id="btnFs">Plein écran (F)</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const DATA = {"nodes":["D01","D02","D03","D04","D05","K01","K02","K03","K04","K05","K06","K07","K08","K09","K10","K11","K12","S","T","V01","V02","V03","V04","V05","V06","V07","V08","V09","V10","V11"],"edges":[{"u":"S","v":"D01","cap":86,"cost":9,"ff":86.0,"ek":86.0,"econ":86.0},{"u":"S","v":"D02","cap":83,"cost":11,"ff":83.0,"ek":83.0,"econ":66.0},{"u":"S","v":"D03","cap":66,"cost":13,"ff":66.0,"ek":66.0,"econ":48.0},{"u":"S","v":"D04","cap":62,"cost":15,"ff":62.0,"ek":62.0,"econ":5.0},{"u":"S","v":"D05","cap":82,"cost":17,"ff":82.0,"ek":82.0,"econ":20.0},{"u":"D01","v":"K01","cap":67,"cost":16,"ff":37.0,"ek":67.0,"econ":0.0},{"u":"D01","v":"K02","cap":79,"cost":6,"ff":0.0,"ek":19.0,"econ":79.0},{"u":"D01","v":"K04","cap":70,"cost":6,"ff":31.0,"ek":0.0,"econ":7.0},{"u":"D01","v":"K06","cap":72,"cost":8,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"D01","v":"K08","cap":82,"cost":13,"ff":18.0,"ek":0.0,"econ":0.0},{"u":"D01","v":"K09","cap":72,"cost":11,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"D02","v":"K01","cap":108,"cost":13,"ff":0.0,"ek":83.0,"econ":0.0},{"u":"D02","v":"K03","cap":66,"cost":3,"ff":66.0,"ek":0.0,"econ":66.0},{"u":"D02","v":"K05","cap":94,"cost":13,"ff":17.0,"ek":0.0,"econ":0.0},{"u":"D02","v":"K11","cap":48,"cost":16,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"D03","v":"K01","cap":30,"cost":12,"ff":0.0,"ek":30.0,"econ":0.0},{"u":"D03","v":"K02","cap":39,"cost":12,"ff":36.0,"ek":36.0,"econ":0.0},{"u":"D03","v":"K05","cap":92,"cost":15,"ff":9.0,"ek":0.0,"econ":0.0},{"u":"D03","v":"K06","cap":41,"cost":15,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"D03","v":"K07","cap":100,"cost":6,"ff":21.0,"ek":0.0,"econ":0.0},{"u":"D03","v":"K08","cap":109,"cost":18,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"D03","v":"K10","cap":48,"cost":5,"ff":0.0,"ek":0.0,"econ":48.0},{"u":"D03","v":"K12","cap":51,"cost":14,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"D04","v":"K01","cap":109,"cost":13,"ff":1.0,"ek":62.0,"econ":0.0},{"u":"D04","v":"K02","cap":66,"cost":15,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"D04","v":"K06","cap":103,"cost":7,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"D04","v":"K07","cap":35,"cost":13,"ff":35.0,"ek":0.0,"econ":0.0},{"u":"D04","v":"K09","cap":98,"cost":11,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"D04","v":"K10","cap":105,"cost":12,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"D04","v":"K11","cap":83,"cost":7,"ff":26.0,"ek":0.0,"econ":5.0},{"u":"D04","v":"K12","cap":86,"cost":7,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"D05","v":"K01","cap":45,"cost":11,"ff":45.0,"ek":6.0,"econ":0.0},{"u":"D05","v":"K02","cap":67,"cost":17,"ff":37.0,"ek":67.0,"econ":0.0},{"u":"D05","v":"K05","cap":101,"cost":6,"ff":0.0,"ek":9.0,"econ":20.0},{"u":"D05","v":"K06","cap":63,"cost":13,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"D05","v":"K10","cap":86,"cost":9,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"D05","v":"K12","cap":48,"cost":9,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"K01","v":"V01","cap":67,"cost":3,"ff":67.0,"ek":67.0,"econ":0.0},{"u":"K01","v":"V06","cap":84,"cost":4,"ff":16.0,"ek":37.0,"econ":0.0},{"u":"K01","v":"V08","cap":48,"cost":14,"ff":0.0,"ek":48.0,"econ":0.0},{"u":"K01","v":"V09","cap":108,"cost":5,"ff":0.0,"ek":62.0,"econ":0.0},{"u":"K01","v":"V11","cap":55,"cost":4,"ff":0.0,"ek":34.0,"econ":0.0},{"u":"K02","v":"V01","cap":51,"cost":6,"ff":13.0,"ek":13.0,"econ":40.0},{"u":"K02","v":"V03","cap":40,"cost":11,"ff":40.0,"ek":40.0,"econ":0.0},{"u":"K02","v":"V05","cap":46,"cost":9,"ff":20.0,"ek":37.0,"econ":0.0},{"u":"K02","v":"V07","cap":51,"cost":18,"ff":0.0,"ek":32.0,"econ":0.0},{"u":"K02","v":"V08","cap":39,"cost":4,"ff":0.0,"ek":0.0,"econ":39.0},{"u":"K04","v":"V01","cap":95,"cost":16,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"K04","v":"V03","cap":32,"cost":8,"ff":14.0,"ek":0.0,"econ":0.0},{"u":"K04","v":"V05","cap":80,"cost":17,"ff":17.0,"ek":0.0,"econ":0.0},{"u":"K04","v":"V08","cap":70,"cost":7,"ff":0.0,"ek":0.0,"econ":7.0},{"u":"K04","v":"V09","cap":99,"cost":12,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"K04","v":"V11","cap":79,"cost":17,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"K06","v":"V01","cap":88,"cost":14,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"K06","v":"V03","cap":72,"cost":10,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"K06","v":"V04","cap":108,"cost":16,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"K06","v":"V06","cap":46,"cost":9,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"K06","v":"V09","cap":99,"cost":3,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"K08","v":"V05","cap":85,"cost":9,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"K08","v":"V06","cap":34,"cost":5,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"K08","v":"V07","cap":78,"cost":7,"ff":18.0,"ek":0.0,"econ":0.0},{"u":"K08","v":"V09","cap":69,"cost":11,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"K08","v":"V10","cap":60,"cost":11,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"K09","v":"V04","cap":100,"cost":11,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"K09","v":"V06","cap":110,"cost":4,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"K09","v":"V07","cap":37,"cost":8,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"K03","v":"V02","cap":74,"cost":6,"ff":6.0,"ek":0.0,"econ":29.0},{"u":"K03","v":"V04","cap":64,"cost":17,"ff":34.0,"ek":0.0,"econ":0.0},{"u":"K03","v":"V05","cap":90,"cost":3,"ff":0.0,"ek":0.0,"econ":37.0},{"u":"K03","v":"V09","cap":65,"cost":13,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"K03","v":"V10","cap":90,"cost":12,"ff":26.0,"ek":0.0,"econ":0.0},{"u":"K03","v":"V11","cap":45,"cost":15,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"K05","v":"V02","cap":51,"cost":8,"ff":26.0,"ek":9.0,"econ":0.0},{"u":"K05","v":"V05","cap":63,"cost":10,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"K05","v":"V06","cap":88,"cost":11,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"K05","v":"V08","cap":30,"cost":3,"ff":0.0,"ek":0.0,"econ":20.0},{"u":"K05","v":"V11","cap":55,"cost":9,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"K11","v":"V01","cap":98,"cost":11,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"K11","v":"V02","cap":32,"cost":11,"ff":26.0,"ek":0.0,"econ":0.0},{"u":"K11","v":"V06","cap":31,"cost":10,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"K11","v":"V09","cap":50,"cost":7,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"K11","v":"V11","cap":65,"cost":3,"ff":0.0,"ek":0.0,"econ":5.0},{"u":"K07","v":"V02","cap":99,"cost":7,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"K07","v":"V03","cap":75,"cost":8,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"K07","v":"V04","cap":59,"cost":16,"ff":45.0,"ek":0.0,"econ":0.0},{"u":"K07","v":"V05","cap":54,"cost":10,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"K07","v":"V06","cap":66,"cost":16,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"K07","v":"V07","cap":87,"cost":18,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"K07","v":"V10","cap":78,"cost":8,"ff":11.0,"ek":0.0,"econ":0.0},{"u":"K10","v":"V02","cap":69,"cost":5,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"K10","v":"V04","cap":31,"cost":11,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"K10","v":"V05","cap":97,"cost":3,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"K10","v":"V06","cap":109,"cost":9,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"K10","v":"V07","cap":97,"cost":16,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"K10","v":"V09","cap":94,"cost":8,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"K10","v":"V10","cap":76,"cost":3,"ff":0.0,"ek":0.0,"econ":48.0},{"u":"K10","v":"V11","cap":86,"cost":12,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"K12","v":"V01","cap":30,"cost":5,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"K12","v":"V03","cap":87,"cost":12,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"K12","v":"V05","cap":68,"cost":5,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"K12","v":"V07","cap":83,"cost":7,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"K12","v":"V09","cap":109,"cost":12,"ff":0.0,"ek":0.0,"econ":0.0},{"u":"V01","v":"T","cap":80,"cost":10,"ff":80.0,"ek":80.0,"econ":40.0},{"u":"V06","v":"T","cap":37,"cost":8,"ff":16.0,"ek":37.0,"econ":0.0},{"u":"V08","v":"T","cap":66,"cost":4,"ff":0.0,"ek":48.0,"econ":66.0},{"u":"V09","v":"T","cap":62,"cost":15,"ff":0.0,"ek":62.0,"econ":0.0},{"u":"V11","v":"T","cap":34,"cost":11,"ff":0.0,"ek":34.0,"econ":5.0},{"u":"V03","v":"T","cap":54,"cost":10,"ff":54.0,"ek":40.0,"econ":0.0},{"u":"V05","v":"T","cap":37,"cost":5,"ff":37.0,"ek":37.0,"econ":37.0},{"u":"V07","v":"T","cap":45,"cost":11,"ff":18.0,"ek":32.0,"econ":0.0},{"u":"V02","v":"T","cap":58,"cost":15,"ff":58.0,"ek":9.0,"econ":29.0},{"u":"V04","v":"T","cap":79,"cost":18,"ff":79.0,"ek":0.0,"econ":0.0},{"u":"V10","v":"T","cap":55,"cost":13,"ff":37.0,"ek":0.0,"econ":48.0}],"ff_paths":[{"it":1,"path":["S","D01","K01","V01","T"],"delta":67,"cum":67},{"it":2,"path":["S","D01","K02","V01","T"],"delta":13,"cum":80},{"it":3,"path":["S","D01","K02","V01","K01","V06","T"],"delta":6,"cum":86},{"it":4,"path":["S","D02","K01","D01","K02","V03","T"],"delta":40,"cum":126},{"it":5,"path":["S","D02","K01","D01","K02","V05","T"],"delta":20,"cum":146},{"it":6,"path":["S","D02","K01","D01","K04","V03","T"],"delta":7,"cum":153},{"it":7,"path":["S","D02","K01","V01","K02","D01","K04","V03","T"],"delta":6,"cum":159},{"it":8,"path":["S","D02","K01","V06","T"],"delta":10,"cum":169},{"it":9,"path":["S","D03","K01","D02","K03","V02","T"],"delta":30,"cum":199},{"it":10,"path":["S","D03","K02","D01","K01","D02","K03","V02","T"],"delta":28,"cum":227},{"it":11,"path":["S","D03","K02","D01","K01","D02","K03","V04","T"],"delta":8,"cum":235},{"it":12,"path":["S","D04","K01","D01","K04","V03","T"],"delta":1,"cum":236},{"it":13,"path":["S","D04","K01","D01","K04","V05","T"],"delta":17,"cum":253},{"it":14,"path":["S","D04","K01","D01","K08","V07","T"],"delta":18,"cum":271},{"it":15,"path":["S","D04","K01","D02","K05","V02","K03","V04","T"],"delta":17,"cum":288},{"it":16,"path":["S","D04","K01","D03","K05","V02","K03","V04","T"],"delta":9,"cum":297},{"it":17,"path":["S","D05","K01","D03","K07","V04","T"],"delta":21,"cum":318},{"it":18,"path":["S","D05","K01","D04","K07","V04","T"],"delta":24,"cum":342},{"it":19,"path":["S","D05","K02","D01","K01","D04","K07","V10","T"],"delta":11,"cum":353},{"it":20,"path":["S","D05","K02","D01","K01","D04","K11","V02","K03","V10","T"],"delta":26,"cum":379}],"ek_paths":[{"it":1,"path":["S","D01","K01","V01","T"],"delta":67,"cum":67},{"it":2,"path":["S","D01","K02","V01","T"],"delta":13,"cum":80},{"it":3,"path":["S","D01","K02","V03","T"],"delta":6,"cum":86},{"it":4,"path":["S","D02","K01","V06","T"],"delta":37,"cum":123},{"it":5,"path":["S","D02","K01","V08","T"],"delta":46,"cum":169},{"it":6,"path":["S","D03","K01","V08","T"],"delta":2,"cum":171},{"it":7,"path":["S","D03","K01","V09","T"],"delta":28,"cum":199},{"it":8,"path":["S","D03","K02","V03","T"],"delta":34,"cum":233},{"it":9,"path":["S","D03","K02","V05","T"],"delta":2,"cum":235},{"it":10,"path":["S","D04","K01","V09","T"],"delta":34,"cum":269},{"it":11,"path":["S","D04","K01","V11","T"],"delta":28,"cum":297},{"it":12,"path":["S","D05","K01","V11","T"],"delta":6,"cum":303},{"it":13,"path":["S","D05","K02","V05","T"],"delta":35,"cum":338},{"it":14,"path":["S","D05","K02","V07","T"],"delta":32,"cum":370},{"it":15,"path":["S","D05","K05","V02","T"],"delta":9,"cum":379}],"cut_arcs":[["S","D01",86],["S","D02",83],["S","D03",66],["S","D04",62],["S","D05",82]],"milp_selected":[["S","D01",199],["S","D03",1]],"price_sweep":[{"p":20.0,"deliv":225.0,"cost":6560.0,"margin":-2060.0},{"p":20.5,"deliv":225.0,"cost":6560.0,"margin":-1947.5},{"p":21.0,"deliv":225.0,"cost":6560.0,"margin":-1835.0},{"p":21.5,"deliv":225.0,"cost":6560.0,"margin":-1722.5},{"p":22.0,"deliv":225.0,"cost":6560.0,"margin":-1610.0},{"p":22.5,"deliv":225.0,"cost":6560.0,"margin":-1497.5},{"p":23.0,"deliv":225.0,"cost":6560.0,"margin":-1385.0},{"p":23.5,"deliv":225.0,"cost":6560.0,"margin":-1272.5},{"p":24.0,"deliv":225.0,"cost":6560.0,"margin":-1160.0},{"p":24.5,"deliv":225.0,"cost":6560.0,"margin":-1047.5},{"p":25.0,"deliv":225.0,"cost":6560.0,"margin":-935.0},{"p":25.5,"deliv":225.0,"cost":6560.0,"margin":-822.5},{"p":26.0,"deliv":225.0,"cost":6560.0,"margin":-710.0},{"p":26.5,"deliv":225.0,"cost":6560.0,"margin":-597.5},{"p":27.0,"deliv":225.0,"cost":6560.0,"margin":-485.0},{"p":27.5,"deliv":225.0,"cost":6560.0,"margin":-372.5},{"p":28.0,"deliv":225.0,"cost":6560.0,"margin":-260.0},{"p":28.5,"deliv":225.0,"cost":6560.0,"margin":-147.5},{"p":29.0,"deliv":225.0,"cost":6560.0,"margin":-35.0},{"p":29.5,"deliv":225.0,"cost":6560.0,"margin":77.5},{"p":30.0,"deliv":225.0,"cost":6560.0,"margin":190.0},{"p":30.5,"deliv":225.0,"cost":6560.0,"margin":302.5},{"p":31.0,"deliv":225.0,"cost":6560.0,"margin":415.0},{"p":31.5,"deliv":225.0,"cost":6560.0,"margin":527.5},{"p":32.0,"deliv":225.0,"cost":6560.0,"margin":640.0},{"p":32.5,"deliv":225.0,"cost":6560.0,"margin":752.5},{"p":33.0,"deliv":225.0,"cost":6560.0,"margin":865.0},{"p":33.5,"deliv":225.0,"cost":6560.0,"margin":977.5},{"p":34.0,"deliv":225.0,"cost":6560.0,"margin":1090.0},{"p":34.5,"deliv":225.0,"cost":6560.0,"margin":1202.5},{"p":35.0,"deliv":225.0,"cost":6560.0,"margin":1315.0},{"p":35.5,"deliv":225.0,"cost":6560.0,"margin":1427.5},{"p":36.0,"deliv":254.0,"cost":7604.0,"margin":1540.0}]};
+
+(() => {
+  // ── 1. Exact 1920x1080 responsive stage scaling (zero clipping) ──────
+  const stage = document.getElementById('stage');
+  function fitStage() {
+    const s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    const ox = (window.innerWidth - 1920 * s) / 2;
+    const oy = (window.innerHeight - 1080 * s) / 2;
+    stage.style.transform = `translate(${ox}px, ${oy}px) scale(${s})`;
+  }
+  window.addEventListener('resize', fitStage);
+  fitStage();
+
+  // Show top-right tools briefly on mouse move
+  let mouseTimer = null;
+  window.addEventListener('mousemove', () => {
+    document.body.classList.add('mouse');
+    clearTimeout(mouseTimer);
+    mouseTimer = setTimeout(() => document.body.classList.remove('mouse'), 2200);
+  });
+
+  // ── 2. Slide engine & 6-Member bottom chapter bar ────────────────────
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const nav = document.getElementById('nav');
+  const members = [
+    { name: 'Htalal Mohamed Rayan', slides: [1, 2] },
+    { name: 'Marouan Ahem', slides: [3, 4] },
+    { name: 'Koukab Wiam', slides: [5, 6, 7] },
+    { name: 'Akioud Rayan', slides: [8, 9, 10] },
+    { name: 'Harir Ibtissam', slides: [11, 12] },
+    { name: 'Ilyasse Makaoui', slides: [13, 14, 15, 16] },
+  ];
+
+  // Build bottom nav DOM
+  members.forEach((m) => {
+    const btn = document.createElement('button');
+    const lbl = document.createElement('span');
+    lbl.textContent = m.name;
+    const bars = document.createElement('i');
+    m.slides.forEach((sIdx) => {
+      const b = document.createElement('b');
+      b.dataset.slide = sIdx;
+      bars.appendChild(b);
+    });
+    btn.appendChild(lbl);
+    btn.appendChild(bars);
+    btn.addEventListener('click', () => go(m.slides[0]));
+    nav.appendChild(btn);
+  });
+
+  let current = 0;
+  let currentMode = 'cover';
+  let modeStartTime = performance.now();
+
+  // Stepper states for DFS / BFS / Reinforcement
+  let dfsIdx = 0, dfsPlaying = true, dfsLastTick = 0;
+  let bfsIdx = 0, bfsPlaying = true, bfsLastTick = 0;
+  let reinfMode = 'milp'; // 'milp' or 'equal'
+
+  function updateNav() {
+    const hideNav = current === 0 || current === slides.length - 1;
+    nav.classList.toggle('hidden', hideNav);
+    const activeMember = parseInt(slides[current].dataset.member, 10);
+    Array.from(nav.children).forEach((btn, mIdx) => {
+      if (mIdx === activeMember) btn.setAttribute('data-on', '');
+      else btn.removeAttribute('data-on');
+      btn.querySelectorAll('b').forEach((b) => {
+        const sIdx = parseInt(b.dataset.slide, 10);
+        b.removeAttribute('data-on');
+        b.removeAttribute('data-done');
+        if (sIdx === current) b.setAttribute('data-on', '');
+        else if (sIdx < current) b.setAttribute('data-done', '');
+      });
+    });
+  }
+
+  function go(idx) {
+    current = Math.max(0, Math.min(slides.length - 1, idx));
+    slides.forEach((s, i) => s.classList.toggle('active', i === current));
+    currentMode = slides[current].dataset.mode;
+    modeStartTime = performance.now();
+    document.body.classList.toggle('alt-bg', currentMode.startsWith('sens_'));
+    if (currentMode === 'dfs') { dfsIdx = 0; dfsLastTick = performance.now(); }
+    if (currentMode === 'bfs') { bfsIdx = 0; bfsLastTick = performance.now(); }
+    updateNav();
+  }
+
+  document.getElementById('btnPrev').addEventListener('click', () => go(current - 1));
+  document.getElementById('btnNext').addEventListener('click', () => go(current + 1));
+  document.getElementById('btnFs').addEventListener('click', () => {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+    else document.exitFullscreen().catch(() => {});
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); go(current + 1); }
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(current - 1); }
+    else if (e.key === 'Home') go(0);
+    else if (e.key === 'End') go(slides.length - 1);
+    else if (e.key === 'f' || e.key === 'F') {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+      else document.exitFullscreen().catch(() => {});
+    }
+  });
+
+  // DFS / BFS interactive buttons
+  const btnDfsPlay = document.getElementById('btnDfsPlay');
+  btnDfsPlay.addEventListener('click', () => {
+    dfsPlaying = !dfsPlaying;
+    btnDfsPlay.textContent = dfsPlaying ? 'Pause' : 'Lecture';
+    btnDfsPlay.classList.toggle('on', dfsPlaying);
+  });
+  document.getElementById('btnDfsStep').addEventListener('click', () => {
+    dfsPlaying = false; btnDfsPlay.textContent = 'Lecture'; btnDfsPlay.classList.remove('on');
+    dfsIdx = (dfsIdx + 1) % DATA.ff_paths.length;
+  });
+
+  const btnBfsPlay = document.getElementById('btnBfsPlay');
+  btnBfsPlay.addEventListener('click', () => {
+    bfsPlaying = !bfsPlaying;
+    btnBfsPlay.textContent = bfsPlaying ? 'Pause' : 'Lecture';
+    btnBfsPlay.classList.toggle('on', bfsPlaying);
+  });
+  document.getElementById('btnBfsStep').addEventListener('click', () => {
+    bfsPlaying = false; btnBfsPlay.textContent = 'Lecture'; btnBfsPlay.classList.remove('on');
+    bfsIdx = (bfsIdx + 1) % DATA.ek_paths.length;
+  });
+
+  // Reinforcement mode toggle
+  const btnReinfMilp = document.getElementById('btnReinfMilp');
+  const btnReinfEq = document.getElementById('btnReinfEq');
+  const reinfCaption = document.getElementById('reinfCaption');
+  btnReinfMilp.addEventListener('click', () => {
+    reinfMode = 'milp';
+    btnReinfMilp.classList.add('on'); btnReinfEq.classList.remove('on');
+    reinfCaption.innerHTML = 'Renforcement MILP — <strong>S&rarr;D01 (+199) et S&rarr;D03 (+1)</strong>';
+  });
+  btnReinfEq.addEventListener('click', () => {
+    reinfMode = 'equal';
+    btnReinfEq.classList.add('on'); btnReinfMilp.classList.remove('on');
+    reinfCaption.innerHTML = 'Partage égal — <strong>S&rarr;D01 (+100) et S&rarr;D02 (+100)</strong>';
+  });
+
+  // Live economic simulator (Slide 15)
+  const slPrice = document.getElementById('slPrice');
+  const slCost = document.getElementById('slCost');
+  const outPrice = document.getElementById('outPrice');
+  const outCost = document.getElementById('outCost');
+  const simMarginH = document.getElementById('simMarginH');
+  const simMarginD = document.getElementById('simMarginD');
+  const simBE = document.getElementById('simBE');
+  const simStatus = document.getElementById('simStatus');
+
+  let simState = { price: 25.0, costPct: 0 };
+  function updateSim() {
+    const p = parseFloat(slPrice.value);
+    const cp = parseFloat(slCost.value);
+    simState = { price: p, costPct: cp };
+    const cf = 1 + cp / 100;
+    const baseCost = 6560 * cf;
+    const be = baseCost / 225;
+    // Below breakeven, delivered = 225 Go/h; above ~30.5 we approximate smooth transition using exact sweep slope
+    let deliv = 225;
+    let marginH = p * 225 - baseCost;
+    if (cp === 0) {
+      // Interpolate exact LP sweep from DATA.price_sweep
+      const sw = DATA.price_sweep;
+      let match = sw[sw.length - 1];
+      for (let i = 0; i < sw.length - 1; i++) {
+        if (p >= sw[i].p && p <= sw[i + 1].p) {
+          const t = (p - sw[i].p) / (sw[i + 1].p - sw[i].p);
+          marginH = sw[i].margin + t * (sw[i + 1].margin - sw[i].margin);
+          deliv = sw[i].deliv + t * (sw[i + 1].deliv - sw[i].deliv);
+          match = null; break;
+        }
+      }
+      if (match) { marginH = match.margin; deliv = match.deliv; }
+    }
+    const marginD = marginH * 24;
+    outPrice.textContent = p.toFixed(2).replace('.', ',') + ' €';
+    outCost.textContent = (cp >= 0 ? '+' : '') + cp + ' %';
+    simBE.innerHTML = be.toFixed(2).replace('.', ',') + '<small>€/Go</small>';
+    const signH = marginH < 0 ? '−' : '+';
+    const signD = marginD < 0 ? '−' : '+';
+    simMarginH.innerHTML = `${signH}${Math.abs(marginH).toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')}<small>€/h</small>`;
+    simMarginD.innerHTML = `${signD}${Math.abs(marginD).toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')}<small>€/j</small>`;
+    const pos = marginH >= 0;
+    simMarginH.className = pos ? 'c-gain' : 'c-cut';
+    simMarginD.className = pos ? 'c-gain' : 'c-cut';
+    simStatus.textContent = pos ? `Rentable (${deliv.toFixed(0)} Go/h livrés)` : `Déficitaire (${deliv.toFixed(0)} Go/h livrés)`;
+    simStatus.style.color = pos ? 'var(--gain)' : 'var(--cut)';
+  }
+  slPrice.addEventListener('input', updateSim);
+  slCost.addEventListener('input', updateSim);
+  document.querySelectorAll('[data-preset]').forEach((b) => {
+    b.addEventListener('click', () => {
+      document.querySelectorAll('[data-preset]').forEach(x => x.classList.remove('on'));
+      b.classList.add('on');
+      if (b.dataset.preset === 'ref') { slPrice.value = 25; slCost.value = 0; }
+      else if (b.dataset.preset === 'be') { slPrice.value = 29.25; slCost.value = 0; }
+      else if (b.dataset.preset === 'up') { slPrice.value = 32; slCost.value = 0; }
+      updateSim();
+    });
+  });
+  updateSim();
+
+  // ── 3. Real 30-Node, 113-Arc Graph Layout & Canvas Engine ────────────
+  const canvas = document.getElementById('graphCanvas');
+  const ctx = canvas.getContext('2d');
+  // 2x internal resolution for razor-sharp typography & thin edges
+  canvas.width = 1920 * 2;
+  canvas.height = 1080 * 2;
+  ctx.scale(2, 2);
+
+  // Organize real nodes into exact 5 layers: S, D01..D05, K01..K12, V01..V11, T
+  const layers = [
+    ['S'],
+    DATA.nodes.filter(n => n.startsWith('D')).sort(),
+    DATA.nodes.filter(n => n.startsWith('K')).sort(),
+    DATA.nodes.filter(n => n.startsWith('V')).sort(),
+    ['T'],
+  ];
+  // Graph bounding box: x = 890 .. 1810, y = 165 .. 915 (strictly right of left column, strictly above #nav)
+  const layerX = [895, 1085, 1345, 1605, 1805];
+  const nodePos = {};
+  layers.forEach((arr, lIdx) => {
+    const top = 200, bottom = 900;
+    const span = bottom - top;
+    arr.forEach((name, i) => {
+      const y = arr.length === 1 ? (top + bottom) / 2 : top + (span * i) / (arr.length - 1);
+      nodePos[name] = { name, layer: lIdx, x: layerX[lIdx], y };
+    });
+  });
+
+  // Edge state with smooth animation properties
+  const edges = DATA.edges.map((e) => ({
+    ...e,
+    a: nodePos[e.u],
+    b: nodePos[e.v],
+    w: 1.0,
+    alpha: 0.25,
+    r: 200, g: 206, bl: 218,
+  }));
+  const edgeByKey = {};
+  edges.forEach((e) => { edgeByKey[`${e.u}->${e.v}`] = e; });
+
+  const cutSet = new Set(DATA.cut_arcs.map(([u, v]) => `${u}->${v}`));
+
+  // Subtle travelling dots for active paths
+  const pulses = Array.from({ length: 34 }, (_, i) => ({
+    idx: i, t: (i * 0.13) % 1, speed: 0.0065
+  }));
+
+  function lerp(a, b, t) { return a + (b - a) * t; }
+
+  function getCumulativePathSet(paths, upToIdx) {
+    const used = new Set();
+    for (let i = 0; i <= upToIdx && i < paths.length; i++) {
+      const p = paths[i].path;
+      for (let k = 0; k < p.length - 1; k++) used.add(`${p[k]}->${p[k + 1]}`);
+    }
+    const active = new Set();
+    if (upToIdx < paths.length) {
+      const p = paths[upToIdx].path;
+      for (let k = 0; k < p.length - 1; k++) active.add(`${p[k]}->${p[k + 1]}`);
+    }
+    return { used, active };
+  }
+
+  function drawPriceChart(now, isSim) {
+    // Crisp print-style chart in right zone (x: 890..1810, y: 190..880)
+    const x0 = 940, x1 = 1790, y0 = 210, y1 = 830;
+    const W = x1 - x0, H = y1 - y0;
+    const pMin = 20, pMax = 36;
+    const mMin = -2500, mMax = 2500;
+    const px = p => x0 + ((p - pMin) / (pMax - pMin)) * W;
+    const py = m => y1 - ((m - mMin) / (mMax - mMin)) * H;
+
+    const anim = Math.min(1, (now - modeStartTime) / 700);
+    const cf = isSim ? (1 + simState.costPct / 100) : 1.0;
+
+    // Gridlines
+    ctx.save();
+    ctx.strokeStyle = '#E2E6EE';
+    ctx.lineWidth = 1;
+    for (let m = -2000; m <= 2000; m += 1000) {
+      const y = py(m);
+      ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+      ctx.fillStyle = '#8B93A1'; ctx.font = '600 16px "Segoe UI", sans-serif';
+      ctx.textAlign = 'right'; ctx.fillText(`${m} €`, x0 - 14, y + 5);
+    }
+    for (let p = 20; p <= 36; p += 2) {
+      const x = px(p);
+      ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y1); ctx.stroke();
+      ctx.fillStyle = '#8B93A1'; ctx.font = '600 16px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center'; ctx.fillText(`${p} €`, x, y1 + 28);
+    }
+
+    // Zero margin horizontal axis
+    ctx.strokeStyle = '#11141B'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(x0, py(0)); ctx.lineTo(x1, py(0)); ctx.stroke();
+
+    // Axes frame
+    ctx.strokeStyle = '#94A3B8'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0, y1); ctx.lineTo(x1, y1); ctx.stroke();
+
+    // Axis titles
+    ctx.fillStyle = '#5A6270'; ctx.font = '600 18px "Segoe UI", sans-serif';
+    ctx.textAlign = 'center'; ctx.fillText('Prix de vente (€/Go)', (x0 + x1) / 2, y1 + 62);
+    ctx.save(); ctx.translate(x0 - 82, (y0 + y1) / 2); ctx.rotate(-Math.PI / 2);
+    ctx.fillText('Marge horaire (€/h)', 0, 0); ctx.restore();
+
+    // Profitable / deficit subtle shading
+    const be = (6560 * cf) / 225;
+    if (be >= pMin && be <= pMax) {
+      ctx.fillStyle = 'rgba(27, 107, 70, 0.05)';
+      ctx.fillRect(px(be), y0, x1 - px(be), py(0) - y0);
+      ctx.fillStyle = 'rgba(192, 57, 43, 0.04)';
+      ctx.fillRect(x0, py(0), px(be) - x0, y1 - py(0));
+    }
+
+    // Margin curve (animated left to right on entry)
+    const pts = DATA.price_sweep.map(pt => ({
+      p: pt.p,
+      m: cf === 1.0 ? pt.margin : (pt.p * 225 - 6560 * cf)
+    }));
+    const count = Math.max(2, Math.floor(pts.length * anim));
+    ctx.beginPath();
+    for (let i = 0; i < count; i++) {
+      const cx = px(pts[i].p), cy = Math.max(y0, Math.min(y1, py(pts[i].m)));
+      if (i === 0) ctx.moveTo(cx, cy); else ctx.lineTo(cx, cy);
+    }
+    ctx.strokeStyle = '#1B4D7E'; ctx.lineWidth = 3.5; ctx.stroke();
+
+    // Breakeven vertical marker
+    if (be >= pMin && be <= pMax) {
+      const bx = px(be);
+      ctx.save();
+      ctx.setLineDash([7, 6]);
+      ctx.strokeStyle = '#C0392B'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(bx, y0); ctx.lineTo(bx, y1); ctx.stroke();
+      ctx.restore();
+      ctx.beginPath(); ctx.arc(bx, py(0), 6, 0, Math.PI * 2);
+      ctx.fillStyle = '#C0392B'; ctx.fill();
+      ctx.fillStyle = '#C0392B'; ctx.font = '700 18px "Segoe UI", sans-serif';
+      ctx.textAlign = 'left'; ctx.fillText(`Seuil : ${be.toFixed(2).replace('.', ',')} €/Go`, bx + 12, y0 + 26);
+    }
+
+    // Current / simulated point marker
+    const curP = isSim ? simState.price : 25.0;
+    const curM = cf === 1.0
+      ? (() => {
+          const sw = DATA.price_sweep;
+          for (let i = 0; i < sw.length - 1; i++) {
+            if (curP >= sw[i].p && curP <= sw[i + 1].p) {
+              const t = (curP - sw[i].p) / (sw[i + 1].p - sw[i].p);
+              return sw[i].margin + t * (sw[i + 1].margin - sw[i].margin);
+            }
+          }
+          return sw[sw.length - 1].margin;
+        })()
+      : (curP * 225 - 6560 * cf);
+
+    const mx = px(curP), my = Math.max(y0, Math.min(y1, py(curM)));
+    ctx.save();
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = '#11141B'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(mx, y1); ctx.lineTo(mx, my); ctx.lineTo(x0, my); ctx.stroke();
+    ctx.restore();
+
+    ctx.beginPath(); ctx.arc(mx, my, 8, 0, Math.PI * 2);
+    ctx.fillStyle = curM >= 0 ? '#1B6B46' : '#11141B'; ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.stroke();
+
+    ctx.fillStyle = '#11141B'; ctx.font = '700 18px "Segoe UI", sans-serif';
+    if (curP >= 30) {
+      ctx.textAlign = 'right';
+      ctx.fillText(`${curP.toFixed(2).replace('.', ',')} € → ${curM >= 0 ? '+' : '−'}${Math.abs(curM).toFixed(0)} €/h`, mx - 16, my - 18);
+    } else {
+      ctx.textAlign = 'left';
+      const labelY = my > y0 + 50 ? my - 18 : my + 28;
+      ctx.fillText(`${curP.toFixed(2).replace('.', ',')} € → ${curM >= 0 ? '+' : '−'}${Math.abs(curM).toFixed(0)} €/h`, mx + 14, labelY);
+    }
+    ctx.restore();
+  }
+
+  function drawReinforceBars(now) {
+    // Clean horizontal throughput comparison bars strictly below compact graph
+    const x0 = 905, y0 = 755, wMax = 880;
+    const anim = Math.min(1, (now - modeStartTime) / 320);
+    const items = [
+      { label: 'Contrat minimal', val: 225, display: 225, color: '#94A3B8' },
+      { label: 'Flot initial (référence)', val: 379, display: 379, color: '#1B4D7E' },
+      { label: 'Après renforcement (+200 Go/h)', val: 379 + 200 * anim, display: 579, color: '#1B6B46' },
+    ];
+    ctx.save();
+    items.forEach((it, idx) => {
+      const y = y0 + idx * 58;
+      const bw = (it.val / 620) * wMax;
+      ctx.fillStyle = '#E2E6EE';
+      ctx.fillRect(x0, y, wMax, 22);
+      ctx.fillStyle = it.color;
+      ctx.fillRect(x0, y, bw, 22);
+      ctx.fillStyle = '#11141B';
+      ctx.font = '600 16px "Segoe UI", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(it.label, x0, y - 7);
+      ctx.textAlign = 'right';
+      ctx.font = '700 17px "Segoe UI", sans-serif';
+      ctx.fillText(`${it.display} Go/h`, x0 + wMax, y - 7);
+    });
+    ctx.restore();
+  }
+
+  function render(now) {
+    ctx.clearRect(0, 0, 1920, 1080);
+
+    if (currentMode === 'blank') {
+      requestAnimationFrame(render);
+      return;
+    }
+    if (currentMode === 'sens_price' || currentMode === 'sens_sim') {
+      drawPriceChart(now, currentMode === 'sens_sim');
+      requestAnimationFrame(render);
+      return;
+    }
+
+    // Advance DFS / BFS live steppers
+    let dfsSets = null, bfsSets = null;
+    if (currentMode === 'dfs') {
+      if (dfsPlaying && now - dfsLastTick > 1100) {
+        dfsIdx = (dfsIdx + 1) % DATA.ff_paths.length;
+        dfsLastTick = now;
+      }
+      dfsSets = getCumulativePathSet(DATA.ff_paths, dfsIdx);
+      const step = DATA.ff_paths[dfsIdx];
+      document.getElementById('dfsMeta').textContent =
+        `Itération ${String(step.it).padStart(2,'0')} / ${DATA.ff_paths.length} · +${step.delta} Go/h · Cumul ${step.cum} Go/h`;
+      document.getElementById('dfsTitle').innerHTML =
+        `Chemin DFS : <strong>${step.path.join(' → ')}</strong>`;
+    }
+    if (currentMode === 'bfs') {
+      if (bfsPlaying && now - bfsLastTick > 1150) {
+        bfsIdx = (bfsIdx + 1) % DATA.ek_paths.length;
+        bfsLastTick = now;
+      }
+      bfsSets = getCumulativePathSet(DATA.ek_paths, bfsIdx);
+      const step = DATA.ek_paths[bfsIdx];
+      document.getElementById('bfsMeta').textContent =
+        `Itération ${String(step.it).padStart(2,'0')} / ${DATA.ek_paths.length} · +${step.delta} Go/h · Cumul ${step.cum} Go/h`;
+      document.getElementById('bfsTitle').innerHTML =
+        `Plus court chemin BFS : <strong>${step.path.join(' → ')}</strong>`;
+    }
+
+    const elapsed = (now - modeStartTime) / 1000;
+    const isReinforceCompare = currentMode === 'reinforce_compare';
+    const yScale = isReinforceCompare ? 0.62 : 1.0;
+    const yOffset = isReinforceCompare ? -14 : 0;
+    const mapY = y => (y - 200) * yScale + 200 + yOffset;
+
+    // Layer sweep highlight for Slide 2
+    const activeLayer = currentMode === 'layers' ? Math.floor((elapsed * 1.1) % 5) : -1;
+
+    // Outage cycle for Slide 16 (cycles through the 5 S->D arcs)
+    const outageIdx = currentMode === 'sens_outage' ? Math.floor((elapsed * 0.7) % 5) : -1;
+    const outageArcKey = outageIdx >= 0 ? `${DATA.cut_arcs[outageIdx][0]}->${DATA.cut_arcs[outageIdx][1]}` : '';
+
+    // ── Update edge targets smoothly via lerp ──
+    const activePulseEdges = [];
+    edges.forEach((e) => {
+      const key = `${e.u}->${e.v}`;
+      let tw = 1.0, ta = 0.28, tr = 203, tg = 211, tb = 224;
+
+      if (currentMode === 'cover') {
+        tw = 1.0 + (e.cap / 110) * 0.9;
+        ta = 0.34;
+        tr = 170; tg = 182; tb = 200;
+        if (e.ek > 0) activePulseEdges.push(e);
+      } else if (currentMode === 'layers' || currentMode === 'validation') {
+        const isLit = e.a.layer === activeLayer || currentMode === 'validation';
+        tw = isLit ? 1.5 : 0.9;
+        ta = isLit ? 0.55 : 0.2;
+        tr = 27; tg = 77; tb = 126;
+      } else if (currentMode === 'dfs') {
+        if (dfsSets.active.has(key)) {
+          tw = 4.0; ta = 0.96; tr = 27; tg = 77; tb = 126;
+          activePulseEdges.push(e);
+        } else if (dfsSets.used.has(key)) {
+          tw = 1.8; ta = 0.42; tr = 27; tg = 77; tb = 126;
+        } else {
+          tw = 0.8; ta = 0.16;
+        }
+      } else if (currentMode === 'dfs_final') {
+        if (e.ff > 0) {
+          const sat = Math.abs(e.ff - e.cap) < 0.01;
+          tw = 1.2 + (e.ff / 100) * 3.2;
+          ta = sat ? 0.92 : 0.52;
+          if (sat) { tr = 192; tg = 57; tb = 43; }
+          else { tr = 27; tg = 77; tb = 126; }
+          activePulseEdges.push(e);
+        } else {
+          tw = 0.7; ta = 0.12;
+        }
+      } else if (currentMode === 'bfs') {
+        if (bfsSets.active.has(key)) {
+          tw = 4.0; ta = 0.96; tr = 27; tg = 77; tb = 126;
+          activePulseEdges.push(e);
+        } else if (bfsSets.used.has(key)) {
+          tw = 1.8; ta = 0.42; tr = 27; tg = 77; tb = 126;
+        } else {
+          tw = 0.8; ta = 0.16;
+        }
+      } else if (currentMode === 'mincut' || currentMode === 'mincut_labels') {
+        if (cutSet.has(key)) {
+          tw = 4.4; ta = 0.98; tr = 192; tg = 57; tb = 43;
+        } else if (e.ek > 0) {
+          tw = 1.3; ta = 0.26; tr = 100; tg = 116; tb = 139;
+        } else {
+          tw = 0.7; ta = 0.10;
+        }
+      } else if (currentMode === 'econ_setup') {
+        // Color subtly by cost (low cost -> flow blue, high cost -> muted)
+        tw = 1.1; ta = e.cost <= 7 ? 0.55 : 0.18;
+        tr = 154; tg = 91; tb = 19;
+      } else if (currentMode === 'econ_opt' || currentMode === 'econ_compare') {
+        if (e.econ > 0.01) {
+          tw = 1.8 + (e.econ / 86) * 3.4;
+          ta = 0.95; tr = 154; tg = 91; tb = 19;
+          activePulseEdges.push(e);
+        } else if (currentMode === 'econ_compare' && e.ek > 0) {
+          tw = 1.1; ta = 0.22; tr = 27; tg = 77; tb = 126;
+        } else {
+          tw = 0.65; ta = 0.10;
+        }
+      } else if (currentMode === 'reinforce_milp' || currentMode === 'reinforce_compare') {
+        const isReinf = reinfMode === 'milp'
+          ? (key === 'S->D01' || key === 'S->D03')
+          : (key === 'S->D01' || key === 'S->D02');
+        if (isReinf) {
+          tw = 5.4; ta = 0.98; tr = 27; tg = 107; tb = 70;
+          activePulseEdges.push(e);
+        } else if (cutSet.has(key)) {
+          tw = 2.4; ta = 0.55; tr = 100; tg = 116; tb = 139;
+        } else if (e.ek > 0) {
+          tw = 1.4; ta = 0.30; tr = 27; tg = 107; tb = 70;
+        } else {
+          tw = 0.7; ta = 0.10;
+        }
+      } else if (currentMode === 'sens_outage') {
+        if (key === outageArcKey) {
+          tw = 4.6; ta = 0.98; tr = 192; tg = 57; tb = 43;
+        } else if (cutSet.has(key)) {
+          tw = 2.6; ta = 0.65; tr = 27; tg = 77; tb = 126;
+        } else {
+          tw = 0.85; ta = 0.16;
+        }
+      }
+
+      e.w = lerp(e.w, tw, 0.14);
+      e.alpha = lerp(e.alpha, ta, 0.14);
+      e.r = lerp(e.r, tr, 0.14);
+      e.g = lerp(e.g, tg, 0.14);
+      e.bl = lerp(e.bl, tb, 0.14);
+
+      ctx.beginPath();
+      ctx.moveTo(e.a.x, mapY(e.a.y));
+      ctx.lineTo(e.b.x, mapY(e.b.y));
+      if (currentMode === 'sens_outage' && key === outageArcKey) {
+        ctx.save(); ctx.setLineDash([8, 6]);
+        ctx.strokeStyle = `rgba(${Math.round(e.r)},${Math.round(e.g)},${Math.round(e.bl)},${e.alpha.toFixed(3)})`;
+        ctx.lineWidth = e.w; ctx.stroke(); ctx.restore();
+      } else {
+        ctx.strokeStyle = `rgba(${Math.round(e.r)},${Math.round(e.g)},${Math.round(e.bl)},${e.alpha.toFixed(3)})`;
+        ctx.lineWidth = e.w; ctx.stroke();
+      }
+    });
+
+    // Travelling flow packets along active edges (calm, crisp, no glow)
+    if (activePulseEdges.length > 0) {
+      pulses.forEach((p, idx) => {
+        p.t = (p.t + p.speed) % 1;
+        const e = activePulseEdges[idx % activePulseEdges.length];
+        const px = e.a.x + (e.b.x - e.a.x) * p.t;
+        const py = mapY(e.a.y) + (mapY(e.b.y) - mapY(e.a.y)) * p.t;
+        ctx.beginPath();
+        ctx.arc(px, py, 3.2, 0, Math.PI * 2);
+        ctx.fillStyle = currentMode.startsWith('econ') ? '#9A5B13'
+                      : currentMode.startsWith('reinforce') ? '#1B6B46'
+                      : '#1B4D7E';
+        ctx.fill();
+      });
+    }
+
+    // Minimum cut dashed vertical plane
+    if (currentMode === 'mincut' || currentMode === 'mincut_labels') {
+      const cutX = 990;
+      ctx.save();
+      ctx.setLineDash([10, 8]);
+      ctx.strokeStyle = '#C0392B';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(cutX, 150);
+      ctx.lineTo(cutX, 920);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.fillStyle = '#C0392B';
+      ctx.font = '700 18px "Segoe UI", sans-serif';
+      ctx.textAlign = 'right'; ctx.fillText('X = {S}', cutX - 14, 166);
+      ctx.textAlign = 'left'; ctx.fillText('X̄ = V \\ {S}', cutX + 14, 166);
+
+      if (currentMode === 'mincut_labels') {
+        DATA.cut_arcs.forEach(([u, v, cap]) => {
+          const e = edgeByKey[`${u}->${v}`];
+          const mx = e.a.x * 0.35 + e.b.x * 0.65;
+          const my = mapY(e.a.y) * 0.35 + mapY(e.b.y) * 0.65;
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(mx - 28, my - 12, 56, 22);
+          ctx.fillStyle = '#C0392B';
+          ctx.font = '700 15px "Cascadia Code", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(`${cap}`, mx, my + 4);
+        });
+      }
+    }
+
+    // Reinforcement arc extension labels
+    if (currentMode === 'reinforce_milp' || currentMode === 'reinforce_compare') {
+      const labels = reinfMode === 'milp'
+        ? [['S->D01', '+199 Go/h'], ['S->D03', '+1 Go/h']]
+        : [['S->D01', '+100 Go/h'], ['S->D02', '+100 Go/h']];
+      labels.forEach(([k, txt]) => {
+        const e = edgeByKey[k];
+        if (!e) return;
+        const mx = e.a.x * 0.38 + e.b.x * 0.62;
+        const my = mapY(e.a.y) * 0.38 + mapY(e.b.y) * 0.62;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(mx - 44, my - 12, 88, 22);
+        ctx.fillStyle = '#1B6B46';
+        ctx.font = '700 14px "Cascadia Code", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(txt, mx, my + 4);
+      });
+    }
+
+    // Outage impact badge on Slide 16
+    if (currentMode === 'sens_outage' && outageArcKey) {
+      const e = edgeByKey[outageArcKey];
+      const mx = (e.a.x + e.b.x) / 2;
+      const my = (mapY(e.a.y) + mapY(e.b.y)) / 2;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(mx - 54, my - 13, 108, 24);
+      ctx.fillStyle = '#C0392B';
+      ctx.font = '700 14px "Cascadia Code", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(`PANNE −${e.cap}`, mx, my + 4);
+    }
+
+    // ── Draw nodes (clean architectural circles with subtle border) ──
+    Object.values(nodePos).forEach((n) => {
+      const ny = mapY(n.y);
+      const isEndpoint = n.name === 'S' || n.name === 'T';
+      let r = isEndpoint ? 19 : 11.5;
+      let fill = '#FFFFFF';
+      let stroke = '#11141B';
+      let lw = isEndpoint ? 2.6 : 1.6;
+      let textColor = '#11141B';
+
+      if (n.name === 'S') {
+        fill = (currentMode === 'mincut' || currentMode === 'mincut_labels') ? '#C0392B' : '#11141B';
+        stroke = fill; textColor = '#FFFFFF';
+      } else if (n.name === 'T') {
+        fill = currentMode.startsWith('econ') ? '#9A5B13' : '#1B4D7E';
+        stroke = fill; textColor = '#FFFFFF';
+      } else if (currentMode === 'layers' && n.layer === activeLayer) {
+        fill = '#1B4D7E'; stroke = '#1B4D7E'; textColor = '#FFFFFF';
+      }
+
+      ctx.beginPath();
+      ctx.arc(n.x, ny, r, 0, Math.PI * 2);
+      ctx.fillStyle = fill; ctx.fill();
+      ctx.lineWidth = lw; ctx.strokeStyle = stroke; ctx.stroke();
+
+      ctx.fillStyle = textColor;
+      ctx.font = isEndpoint ? '800 16px "Segoe UI", sans-serif' : '600 10px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(n.name, n.x, ny + 0.5);
+    });
+    ctx.textBaseline = 'alphabetic';
+
+    // Layer footers beneath graph
+    const layerNames = ['Source', 'Couche D (5)', 'Couche K (12)', 'Couche V (11)', 'Puits'];
+    const footerY = isReinforceCompare ? 662 : 944;
+    ctx.fillStyle = '#8B93A1';
+    ctx.font = '600 15px "Segoe UI", sans-serif';
+    ctx.textAlign = 'center';
+    layerX.forEach((lx, i) => ctx.fillText(layerNames[i], lx, footerY));
+
+    if (isReinforceCompare) {
+      drawReinforceBars(now);
+    }
+
+    requestAnimationFrame(render);
+  }
+
+  go(0);
+  requestAnimationFrame(render);
+})();
+</script>
+</body>
+</html>

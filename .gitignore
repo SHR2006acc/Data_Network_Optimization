@@ -1,27 +1,8 @@
-<<<<<<< HEAD
-.venv/
 __pycache__/
+*.py[cod]
 .pytest_cache/
-*.py[cod]
-=======
-# Python
-__pycache__/
-*.py[cod]
-*.egg-info/
-
-# Virtual environments
-venv/
+.ipynb_checkpoints/
 .venv/
-env/
-
-# VS Code
-.vscode/
-
-# Temporary files
-*.log
-tmp.py
-
-# OS files
+*.egg-info/
 .DS_Store
 Thumbs.db
->>>>>>> d284e5931f0f9408defd6967b7da31eec83a7bc1

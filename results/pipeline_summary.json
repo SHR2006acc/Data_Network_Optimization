@@ -1,0 +1,191 @@
+{
+  "project": "Project 19 — Data Network Optimization: Maximum Flow and Minimum Cut",
+  "member_1_network": {
+    "nodes": 30,
+    "arcs": 113,
+    "layer_arc_counts": {
+      "S->D": 5,
+      "D->K": 32,
+      "K->V": 65,
+      "V->T": 11
+    },
+    "is_dag": true
+  },
+  "member_2_ford_fulkerson": {
+    "algorithm": "Ford-Fulkerson (DFS)",
+    "max_flow_Go_h": 379.0,
+    "augmentations": 20,
+    "saturated_arcs_count": 15,
+    "execution_time_ms": 0.438
+  },
+  "member_3_edmonds_karp_min_cut": {
+    "algorithm": "Edmonds-Karp (BFS)",
+    "max_flow_Go_h": 379.0,
+    "augmentations": 15,
+    "execution_time_ms": 0.506,
+    "min_cut_capacity_Go_h": 379.0,
+    "reachable_set_X": [
+      "S"
+    ],
+    "cut_arcs": [
+      {
+        "source": "S",
+        "target": "D01",
+        "capacity_Go_h": 86.0
+      },
+      {
+        "source": "S",
+        "target": "D02",
+        "capacity_Go_h": 83.0
+      },
+      {
+        "source": "S",
+        "target": "D03",
+        "capacity_Go_h": 66.0
+      },
+      {
+        "source": "S",
+        "target": "D04",
+        "capacity_Go_h": 62.0
+      },
+      {
+        "source": "S",
+        "target": "D05",
+        "capacity_Go_h": 82.0
+      }
+    ]
+  },
+  "member_4_economic_lp": {
+    "status": "Optimal",
+    "delivered_flow_Go_h": 225.0,
+    "selling_price_EUR_Go": 25.0,
+    "revenue_EUR_h": 5625.0,
+    "transport_cost_EUR_h": 6560.0,
+    "margin_EUR_h": -935.0,
+    "hours_per_day_assumption": 24.0,
+    "margin_EUR_day": -22440.0,
+    "breakeven_price_EUR_Go": 29.1556,
+    "active_arcs": 25,
+    "saturated_arcs": 7,
+    "validation": {
+      "conservation": true,
+      "contract": true,
+      "capacity": true,
+      "objective": true
+    }
+  },
+  "member_5_reinforcement": {
+    "equal_split": {
+      "method": "Equal-Split Enumeration (100 + 100 Go/h)",
+      "initial_max_flow_Go_h": 379.0,
+      "new_max_flow_Go_h": 579.0,
+      "verified_max_flow_Go_h": 579.0,
+      "gain_Go_h": 200.0,
+      "gain_pct": 52.77,
+      "cost_EUR_day": 8000.0,
+      "selected_arcs": [
+        {
+          "source": "S",
+          "target": "D01",
+          "initial_capacity": 86.0,
+          "added_capacity": 100.0,
+          "new_capacity": 186.0
+        },
+        {
+          "source": "S",
+          "target": "D02",
+          "initial_capacity": 83.0,
+          "added_capacity": 100.0,
+          "new_capacity": 183.0
+        }
+      ],
+      "assumptions": {
+        "exact_arc_count": 2,
+        "equal_split": true,
+        "integer_additions": true,
+        "strictly_positive_per_selected_arc": true,
+        "candidate_pool": "16 baseline-saturated arcs"
+      }
+    },
+    "milp": {
+      "method": "Exact MILP (SciPy/HiGHS)",
+      "status": "Optimal",
+      "initial_max_flow_Go_h": 379.0,
+      "new_max_flow_Go_h": 579.0,
+      "verified_max_flow_Go_h": 579.0,
+      "gain_Go_h": 200.0,
+      "gain_pct": 52.77,
+      "cost_EUR_day": 8000.0,
+      "selected_arcs": [
+        {
+          "source": "S",
+          "target": "D01",
+          "initial_capacity": 86.0,
+          "added_capacity": 199.0,
+          "new_capacity": 285.0
+        },
+        {
+          "source": "S",
+          "target": "D03",
+          "initial_capacity": 66.0,
+          "added_capacity": 1.0,
+          "new_capacity": 67.0
+        }
+      ],
+      "assumptions": {
+        "exact_arc_count": 2,
+        "integer_additions": true,
+        "strictly_positive_per_selected_arc": true,
+        "candidate_pool": "16 baseline-saturated arcs"
+      }
+    }
+  },
+  "member_6_sensitivity": {
+    "price_and_cost_scenarios": [
+      {
+        "scenario": "reference",
+        "price_EUR": 25.0,
+        "cost_factor": 1.0,
+        "delivered_Go_h": 225.0,
+        "margin_EUR_h": -935.0,
+        "margin_EUR_day": -22440.0,
+        "arcs_added": 0,
+        "arcs_removed": 0
+      },
+      {
+        "scenario": "prix -10 %",
+        "price_EUR": 22.5,
+        "cost_factor": 1.0,
+        "delivered_Go_h": 225.0,
+        "margin_EUR_h": -1497.5,
+        "margin_EUR_day": -35940.0,
+        "arcs_added": 0,
+        "arcs_removed": 0
+      },
+      {
+        "scenario": "prix +10 %",
+        "price_EUR": 27.5,
+        "cost_factor": 1.0,
+        "delivered_Go_h": 225.0,
+        "margin_EUR_h": -372.5,
+        "margin_EUR_day": -8940.0,
+        "arcs_added": 0,
+        "arcs_removed": 0
+      },
+      {
+        "scenario": "couts +10 %",
+        "price_EUR": 25.0,
+        "cost_factor": 1.1,
+        "delivered_Go_h": 225.0,
+        "margin_EUR_h": -1591.0,
+        "margin_EUR_day": -38184.0,
+        "arcs_added": 0,
+        "arcs_removed": 0
+      }
+    ],
+    "notes": [
+      "Capacities are static within each run; shocks operate on fresh copies.",
+      "Reinforcement grid sweep explores source-layer arcs (S -> D*) in 20 Go/h steps."
+    ]
+  }
+}

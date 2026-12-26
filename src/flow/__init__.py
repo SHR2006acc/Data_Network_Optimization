@@ -1,4 +1,17 @@
-"""Maximum flow algorithms and minimum cut."""
-from .algorithms import ford_fulkerson, edmonds_karp, minimum_cut
+"""Shared flow algorithms and result types (Members 1, 2, 3)."""
 
-__all__ = ["ford_fulkerson", "edmonds_karp", "minimum_cut"]
+from src.flow.results import (
+    AugmentationRecord,
+    CutResult,
+    EconomicResult,
+    FlowResult,
+    ReinforcementResult,
+)
+
+__all__ = [
+    "AugmentationRecord",
+    "CutResult",
+    "EconomicResult",
+    "FlowResult",
+    "ReinforcementResult",
+]

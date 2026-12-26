@@ -1,5 +1,0 @@
-scenario,price_EUR_Go,cost_factor,delivered_Go_h,margin_EUR_h,margin_EUR_day
-baseline,25.0,1.0,225.0,-935.0,-22440.0
-price_minus_10pct,22.5,1.0,225.0,-1497.5,-35940.0
-price_plus_10pct,27.500000000000004,1.0,225.0,-372.4999999999991,-8939.999999999978
-costs_plus_10pct,25.0,1.1,225.0,-1591.000000000001,-38184.00000000002

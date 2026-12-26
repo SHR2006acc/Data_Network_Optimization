@@ -1,110 +1,82 @@
-<<<<<<< HEAD
-# Project 19 — Data Network Optimization
+# Project 19 — Data Network Optimization: Maximum Flow & Minimum Cut
 
-A reproducible Python application for maximum flow, minimum cut, economic flow optimization, capacity reinforcement, and sensitivity analysis. The CLI and Streamlit dashboard use the same calculations in `src/`.
+**Program:** Operations Research Mini-Project (IAGI, ENSAM Casablanca)  
+**Scope:** Unified end-to-end optimization pipeline integrating Members 1 through 6 on a single canonical dataset (`30` nodes, `113` directed arcs).
 
-## Install and run
+---
 
-Use Python 3.13 or newer. From this directory:
+## Project Structure
 
-```powershell
-py -3.13 -m venv .venv
-.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-python -m pytest
-python main.py all
-streamlit run app.py
+```text
+data-network-optimization/
+├── main.py                         # Unified CLI running Members 1 -> 6 end-to-end
+├── requirements.txt                # Python dependencies
+├── pytest.ini                      # Pytest configuration (scoped to tests/)
+├── data/
+│   ├── network.csv                 # Canonical read-only network dataset (30 nodes, 113 arcs)
+│   └── parameters.json             # Economic & reinforcement parameters + explicit assumptions
+├── src/
+│   ├── config.py                   # ProjectParameters dataclass and canonical paths
+│   ├── data_loader.py              # Member 1: validated CSV/JSON loader (rejects duplicates)
+│   ├── network.py                  # Member 1: layered DAG topology analysis
+│   ├── validation.py               # Member 1 & 2: network & flow feasibility checks
+│   ├── flow/
+│   │   ├── results.py              # Shared typed result dataclasses
+│   │   ├── ford_fulkerson.py       # Member 2: iterative DFS Ford–Fulkerson solver
+│   │   ├── edmonds_karp.py         # Member 3: BFS Edmonds–Karp solver
+│   │   └── min_cut.py              # Member 3: residual reachability minimum cut
+│   ├── economic_model.py           # Member 4: SciPy/HiGHS economic LP optimization
+│   ├── reinforcement.py            # Member 5: equal-split & exact MILP reinforcement (HiGHS)
+│   ├── sensitivity.py              # Member 6: price, cost, capacity & reinforcement sensitivity
+│   ├── visualization.py            # Reproducible Matplotlib figures
+│   └── reporting.py                # Unified CSV/JSON reporting
+├── notebooks/
+│   └── member_4.ipynb              # Member 4 interactive Jupyter notebook walkthrough
+├── tests/                          # Unified pytest suite (24 tests covering M1 -> M6)
+├── results/                        # Generated reproducible CSV/JSON outputs
+├── figures/                        # Generated reproducible PNG figures
+├── report/                         # Member reports (Markdown, LaTeX, PDF)
+├── presentation/
+│   └── index.html                  # Interactive 16:9 French HTML presentation
+├── video/
+│   └── README.md                   # Screen-recording guide for each member
+└── docs/                           # Official brief (PDF) and technical audit
 ```
 
-Individual CLI commands:
+---
 
-```powershell
-python main.py validate
-python main.py ford-fulkerson
-python main.py edmonds-karp
-python main.py min-cut
-python main.py economics
-python main.py reinforcement
-python main.py sensitivity
-```
+## Quick Start
 
-Override the inputs and results folder with `--network path\network.csv --parameters path\parameters.json --out path\results`. The dashboard accepts optional CSV and JSON uploads. Its complete workflow writes the reproducible result package to `results/`.
-
-## Input, units, and modeling choices
-
-`network.csv` is the supplied dataset (`source,target,capacity,cost`), and `parameters.json` is the supplied parameter set. Loading rejects missing columns, duplicate directed arcs, self loops, non-finite or nonpositive capacities, negative costs, and invalid source/sink definitions. The network uses Go/hour capacities and EUR/Go transportation and sale prices. Flow times unit cost is EUR/hour.
-
-The baseline economic model maximizes sales revenue less all arc transportation costs, with continuous arc flows, flow conservation at intermediate nodes, capacity bounds, and minimum delivery. Daily margin is reported only under the configured 24-hour continuous-operation assumption; the official brief does not specify operating hours.
-
-Reinforcement uses a mixed integer linear model, exactly two baseline-saturated eligible arcs, positive integer additions to both selected arcs, the configured EUR per added Go/hour per day cost, and a budget cap. It maximizes post-reinforcement flow. The CLI reports the chosen arcs and additions. This integer/positive interpretation is explicit because the official brief does not settle it. Source arc candidate results in the member 5 material are preserved as comparison context, not forced as the optimizer answer.
-
-Sensitivity re-solves economic scenarios for price ±10% and costs +10%. It also tests each input arc individually at outage, −10%, and +10% capacity. Every case starts from original capacities. The figure for outages summarizes the per-arc sweep; it is not an exhaustive multi-arc failure study.
-
-## Application structure
-
-| File | Purpose |
-|---|---|
-| `main.py` | CLI and individual analyses |
-| `app.py` | Streamlit dashboard |
-| `src/model.py` | Validated canonical input model and flow validation |
-| `src/flow/algorithms.py` | DFS Ford–Fulkerson, BFS Edmonds–Karp, residual min cut |
-| `src/economics.py` | SciPy/HiGHS economic LP and reinforcement MILP |
-| `src/sensitivity.py` | Price, cost, and individual capacity scenarios |
-| `src/reporting.py` | JSON/CSV exports and reproducible figures |
-| `src/workflow.py` | Shared end-to-end orchestration |
-| `tests/` | Mathematical, input, and integration tests |
-
-## Verification targets
-
-The supplied inputs should produce 30 nodes, 113 arcs, maximum flow 379 Go/hour, and a minimum cut of five source arcs with capacity 379 Go/hour. The economic solution should deliver 225 Go/hour at €6,560/hour transport cost and −€935/hour margin (−€22,440/day under the 24-hour assumption). Price −10%, price +10%, and transport costs +10% yield −€1,497.50/hour, −€372.50/hour, and −€1,591/hour respectively. Figures and result tables are calculated at runtime rather than embedded as answer constants.
-
-`python main.py all` writes JSON summaries, CSV summaries, per-arc flows, augmenting paths, minimum-cut arcs, sensitivity tables, and PNG figures under `results/`.
-
-## Member contribution mapping
-
-See [`docs/contributions.md`](docs/contributions.md) for the evidence, integration decisions, and gaps for each of the six members. The original ZIPs remain the source of record; empty PDFs and missing code are recorded rather than represented as reviewed implementations.
-=======
-# Project 19 — Data network optimization
-ENSAM IAGI | Six-member starter kit
-
-## Setup
-Python 3.10 or newer. From this folder:
 ```bash
-python -m venv .venv
-# Linux/macOS: source .venv/bin/activate
-# Windows PowerShell: .venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-python validate_data.py
-python -m pytest
-```
-The validation script requires only the Python standard library.
+# 1. Install dependencies
+pip install -r requirements.txt
 
-## Data
-`data/network.csv` transcribes all 113 arcs from the professor's printed pages 64–65. Each directed arc has source, target, capacity (Go/h), cost (EUR/Go). `data/parameters.json` stores the contractual and economic parameters. The 24-hour operating day is a modeling assumption, and one unit is interpreted as one Go; confirm these assumptions as a team. Do not overwrite original capacities when testing scenarios.
+# 2. Run the full test suite (Members 1 -> 6)
+python -m pytest -v
 
-Shared helpers:
-```python
-from src.data_loader import load_edges, load_parameters, load_graph
-edges = load_edges()
-params = load_parameters()
-graph = load_graph()
+# 3. Execute the complete pipeline and regenerate all results/ and figures/
+python main.py
 ```
 
-## Work packages
-| Member | Own module(s) | Main output |
-|---|---|---|
-| 1 | network.py, validation.py | Graph, statistics, flow validation |
-| 2 | ford_fulkerson.py | Maximum flow and per-arc flow |
-| 3 | edmonds_karp.py, min_cut.py | Minimum cut, saturated arcs, comparison |
-| 4 | economic_model.py | Optimal flow, revenue, costs, margin |
-| 5 | reinforcement.py | Reinforcement scenarios and throughput gains |
-| 6 | sensitivity.py | Price/cost scenarios and recommendations |
+Open `presentation/index.html` directly in any modern browser for the interactive French slide deck (arrow keys / `Space` to navigate, `F` for fullscreen).
 
-Create your modules under `src/`, tests under `tests/`, figures under `figures/`, numerical outputs under `results/`, and individual report drafts under `report/`. Use one Git branch per member. No solution algorithms are included.
+---
 
-## Shared interfaces
-Input graph uses NetworkX DiGraph edge attributes `capacity` and `cost`. For custom algorithms, the list of edge dictionaries is available via `load_edges()`. Export per-arc results as CSV with columns `source,target,capacity,cost,flow` (Go/h). Export scenario summaries separately with clearly labeled units. Proposed shared function interfaces: `max_flow(graph, source, sink)` returns `(value, flows)` where `flows` is a dictionary keyed by `(source,target)`; `solve_economic(edges, params)` returns a dictionary with `status`, `flow_value`, `flows`, `revenue_per_hour`, `cost_per_hour`, `margin_per_hour`, `margin_per_day`. These interfaces are recommendations, not professor requirements. Agree on changes before integrating. Use independent library baselines while teammates develop their own modules.
+## Verified Key Results (Computed from `data/network.csv`)
 
-## Source and scope
-Professor's Project 19 brief, printed pages 63–65 and 69. Dataset validation does not establish optimal flows or profitability. All six members must implement and interpret their own results.
->>>>>>> d284e5931f0f9408defd6967b7da31eec83a7bc1
+| Stage | Member | Method | Verified Output |
+|---|---|---|---|
+| Network | M1 | Directed 5-layer DAG (`S -> D -> K -> V -> T`) | 30 nodes, 113 arcs (`5`, `32`, `65`, `11`) |
+| Max Flow (DFS) | M2 | Ford–Fulkerson (`O(E · |f*|)`) | **379 Go/h** (+154 Go/h over 225 Go/h contract) |
+| Max Flow (BFS) & Cut | M3 | Edmonds–Karp (`O(V · E²)`) + residual cut | **379 Go/h** in 15 augmentations; min-cut `X = {S}` (5 arcs, capacity 379 Go/h) |
+| Economic LP | M4 | SciPy / HiGHS LP (113 vars, 28 conservation eqs) | Delivery **225 Go/h**, cost **6,560 €/h**, revenue **5,625 €/h**, margin **−935 €/h** (−22,440 €/day at 24 h/day) |
+| Reinforcement | M5 | Equal-split (100+100) & Exact MILP (HiGHS) | **579 Go/h** (+200 Go/h, +52.77%) for **8,000 €/day** on 2 source-cut arcs |
+| Sensitivity | M6 | Price ±10%, costs +10%, arc outages, source sweep | Breakeven **29.16 €/Go**; price −10% -> −1,497.50 €/h; +10% -> −372.50 €/h; costs +10% -> −1,591.00 €/h |
+
+---
+
+## Explicit Modeling Assumptions & Units
+
+- **Hourly vs Daily**: Flow is in `Go/h`, transport cost and selling price are in `EUR/Go`, yielding hourly economics in `EUR/h`. Daily margin (`EUR/day`) multiplies hourly margin by `hours_per_day = 24`, an explicit modeling convention configured in `data/parameters.json`.
+- **Reinforcement**: Exactly `2` baseline-saturated arcs are reinforced under an `8,000 EUR/day` budget at `40 EUR per added Go/h per day`, with integer, strictly positive (`>= 1 Go/h`) additions per selected arc. Throughput gain is reported separately from hourly operating margin.
+- **Static Capacities**: Baseline capacities are constant within each scenario; capacity shocks in Member 6 operate on fresh copies of the dataset.

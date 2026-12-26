@@ -1,101 +1,162 @@
-"""Output files and labeled project figures."""
+"""Unified CSV and JSON reporting utilities across Members 1 through 6."""
+
 from __future__ import annotations
-import csv, json
-from dataclasses import is_dataclass, asdict
+
+import csv
+import json
 from pathlib import Path
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-import numpy as np
-from .model import Network, FlowResult
+from typing import Any, Dict, List
+
+import networkx as nx
+
+from src.flow.results import CutResult, EconomicResult, FlowResult, ReinforcementResult
 
 
-def _jsonable(obj):
-    if is_dataclass(obj): return _jsonable(asdict(obj))
-    if isinstance(obj, dict): return {str(k[0])+'->'+str(k[1]) if isinstance(k, tuple) else str(k): _jsonable(v) for k,v in obj.items()}
-    if isinstance(obj, (list, tuple)): return [_jsonable(v) for v in obj]
-    return obj
+def write_csv_rows(rows: List[Dict[str, Any]], path: Path | str) -> Path:
+    out = Path(path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    if not rows:
+        return out
+    fieldnames = list(dict.fromkeys(k for r in rows for k in r))
+    with out.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(rows)
+    return out
 
 
-def write_csv(path: Path, rows: list[dict]) -> None:
-    if not rows: return
-    keys = list(dict.fromkeys(k for r in rows for k in r))
-    with path.open("w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=keys); w.writeheader(); w.writerows(rows)
+def write_json(payload: Dict[str, Any], path: Path | str) -> Path:
+    out = Path(path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with out.open("w", encoding="utf-8") as f:
+        json.dump(payload, f, indent=2, ensure_ascii=False)
+    return out
 
 
-def render_figures(network: Network, ff: FlowResult, cut: dict, econ: dict, sensitivity: dict, out: Path) -> None:
-    out.mkdir(parents=True, exist_ok=True)
-    layer = {"S":0,"T":4}
-    for n in network.nodes:
-        layer[n] = 1 if n.startswith("D") else 2 if n.startswith("K") else 3 if n.startswith("V") else layer.get(n, 2)
-    groups = {i: sorted(n for n in network.nodes if layer[n] == i) for i in range(5)}
-    pos = {n:(i, (len(groups[i])-1)/2-j) for i in groups for j,n in enumerate(groups[i])}
-    fig, ax = plt.subplots(figsize=(15,8))
-    for a in network.arcs:
-        x1,y1=pos[a.source]; x2,y2=pos[a.target]
-        ax.annotate("", (x2-.1,y2),(x1+.1,y1), arrowprops={"arrowstyle":"->","color":"#b7c2cc","lw":.8,"alpha":.75})
-    for n,(x,y) in pos.items():
-        ax.scatter([x],[y],s=600,c="#e76f51" if n in (network.source,network.sink) else "#2a9d8f",zorder=3,edgecolors="white")
-        ax.text(x,y,n,ha="center",va="center",color="white",fontsize=8,fontweight="bold",zorder=4)
-    ax.set_title(f"Layered network: {len(network.nodes)} nodes, {len(network.arcs)} arcs")
-    ax.axis("off"); fig.tight_layout(); fig.savefig(out/"network_structure.png",dpi=180); plt.close(fig)
-    cut_edges={(a['source'],a['target']) for a in cut['arcs']}
-    fig, ax=plt.subplots(figsize=(15,8))
-    for a in network.arcs:
-        edge=(a.source,a.target); x1,y1=pos[a.source]; x2,y2=pos[a.target]
-        color="#d62828" if edge in cut_edges else "#247ba0" if ff.flows.get(edge,0)>1e-8 else "#c8d0d8"
-        width=2.8 if edge in cut_edges else 1.3 if ff.flows.get(edge,0)>1e-8 else .7
-        ax.annotate("",(x2-.1,y2),(x1+.1,y1),arrowprops={"arrowstyle":"->","color":color,"lw":width,"alpha":.85})
-    for n,(x,y) in pos.items():
-        ax.scatter([x],[y],s=600,c="#e76f51" if n in (network.source,network.sink) else "#2a9d8f",zorder=3,edgecolors="white")
-        ax.text(x,y,n,ha="center",va="center",color="white",fontsize=8,fontweight="bold",zorder=4)
-    ax.set_title(f"Maximum flow {ff.value:g} Go/hour and minimum cut {cut['capacity']:g} Go/hour (red)")
-    ax.axis("off"); fig.tight_layout(); fig.savefig(out/"minimum_cut.png",dpi=180); plt.close(fig)
-    fig,ax=plt.subplots(figsize=(10,5))
-    if ff.paths:
-        ax.bar(range(1,len(ff.paths)+1),[x['bottleneck'] for x in ff.paths],color="#457b9d")
-    ax.set(xlabel="Augmentation",ylabel="Bottleneck (Go/hour)",title=f"{ff.algorithm.replace('_',' ').title()} augmenting path bottlenecks")
-    ax.grid(axis="y",alpha=.25); fig.tight_layout(); fig.savefig(out/"augmenting_paths.png",dpi=180); plt.close(fig)
-    fig,ax=plt.subplots(figsize=(8,5))
-    ax.bar(["Revenue","Transport cost","Margin"],[econ['revenue_EUR_h'],econ['transport_cost_EUR_h'],econ['margin_EUR_h']],color=["#2a9d8f","#e9c46a","#e76f51"])
-    ax.axhline(0,color="black",lw=.8); ax.set_ylabel("EUR/hour"); ax.set_title(f"Economic optimum at {econ['delivered_Go_h']:.1f} Go/hour")
-    fig.tight_layout(); fig.savefig(out/"economic_summary.png",dpi=180); plt.close(fig)
-    fig,ax=plt.subplots(figsize=(9,5))
-    price_rows=sensitivity['price_cost_scenarios']
-    ax.bar([r['scenario'].replace('_',' ') for r in price_rows],[r['margin_EUR_h'] for r in price_rows],color="#457b9d")
-    ax.axhline(0,color="black",lw=.8); ax.set_ylabel("Optimized margin (EUR/hour)"); ax.set_title("Price and transport cost sensitivity")
-    ax.tick_params(axis="x",rotation=20); fig.tight_layout(); fig.savefig(out/"sensitivity_prices_costs.png",dpi=180); plt.close(fig)
-    fig,ax=plt.subplots(figsize=(10,5))
-    deltas=[r['delta_Go_h'] for r in sensitivity['capacity_scenarios'] if r['scenario']=='outage']
-    ax.hist(deltas,bins=20,color="#2a9d8f",edgecolor="white"); ax.set(xlabel="Change in maximum flow (Go/hour)",ylabel="Arc count",title="Single-arc outage sensitivity")
-    fig.tight_layout(); fig.savefig(out/"sensitivity_capacity_outages.png",dpi=180); plt.close(fig)
+def export_flow_table(G: nx.DiGraph, flow_res: FlowResult, path: Path | str) -> Path:
+    rows = []
+    for u, v, data in G.edges(data=True):
+        cap = float(data["capacity"])
+        cost = float(data["cost"])
+        f = float(flow_res.flows.get((u, v), 0.0))
+        rows.append(
+            {
+                "source": u,
+                "target": v,
+                "capacity_Go_h": cap,
+                "cost_EUR_Go": cost,
+                "flow_Go_h": f,
+                "utilization_pct": round((f / cap * 100.0) if cap > 0 else 0.0, 2),
+                "is_saturated": abs(cap - f) <= 1e-8,
+            }
+        )
+    return write_csv_rows(rows, path)
 
 
-def export_results(results: dict, network: Network, out_dir: str | Path) -> None:
-    out=Path(out_dir); out.mkdir(parents=True,exist_ok=True)
-    serial={k:v for k,v in results.items() if k not in ('network',)}
-    (out/"workflow_results.json").write_text(json.dumps(_jsonable(serial),indent=2),encoding="utf-8")
-    ff=results['ford_fulkerson']; ek=results['edmonds_karp']
-    write_csv(out/"ford_fulkerson_flows.csv",[{"source":u,"target":v,"flow_Go_h":f,"capacity_Go_h":network.capacities()[(u,v)]} for (u,v),f in ff.flows.items()])
-    write_csv(out/"edmonds_karp_flows.csv",[{"source":u,"target":v,"flow_Go_h":f,"capacity_Go_h":network.capacities()[(u,v)]} for (u,v),f in ek.flows.items()])
-    write_csv(out/"augmenting_paths.csv",[{"iteration":i,"path":" -> ".join(p['path']),"bottleneck_Go_h":p['bottleneck']} for i,p in enumerate(ek.paths,1)])
-    write_csv(out/"minimum_cut.csv",results['minimum_cut']['arcs'])
-    write_csv(out/"maximum_flow_summary.csv",[
-        {"algorithm":name,"maximum_flow_Go_h":result.value,"augmentations":len(result.paths)}
-        for name,result in (("Ford-Fulkerson DFS",results["ford_fulkerson"]),
-                            ("Edmonds-Karp BFS",results["edmonds_karp"]))])
-    e=results["economics"]
-    write_csv(out/"economic_summary.csv",[{k:v for k,v in e.items() if k!="flows"}])
-    reinf=results["reinforcement"]
-    selected=";".join(f"{x['source']}->{x['target']} +{x['added_Go_h']} Go/h"
-                     for x in reinf["selected_additions_Go_h"])
-    write_csv(out/"reinforcement_summary.csv",[{
-        "selected_arcs_and_additions":selected,
-        "baseline_max_flow_Go_h":reinf["baseline_max_flow_Go_h"],
-        "reinforced_max_flow_Go_h":reinf["reinforced_max_flow_Go_h"],
-        "gain_Go_h":reinf["gain_Go_h"],"investment_EUR_day":reinf["investment_EUR_day"],
-        "budget_EUR_day":reinf["budget_EUR_day"],"method":reinf["method"]}])
-    write_csv(out/"sensitivity_price_cost.csv",results['sensitivity']['price_cost_scenarios'])
-    write_csv(out/"sensitivity_capacity.csv",results['sensitivity']['capacity_scenarios'])
-    render_figures(network,ek,results['minimum_cut'],results['economics'],results['sensitivity'],out/"figures")
+def export_economic_table(G: nx.DiGraph, econ_res: EconomicResult, path: Path | str) -> Path:
+    rows = []
+    for u, v, data in G.edges(data=True):
+        cap = float(data["capacity"])
+        cost = float(data["cost"])
+        f = float(econ_res.flows.get((u, v), 0.0))
+        rows.append(
+            {
+                "source": u,
+                "target": v,
+                "capacity_Go_h": cap,
+                "cost_EUR_Go": cost,
+                "optimal_flow_Go_h": round(f, 6),
+                "utilization_pct": round((f / cap * 100.0) if cap > 0 else 0.0, 2),
+                "arc_cost_EUR_h": round(f * cost, 4),
+            }
+        )
+    return write_csv_rows(rows, path)
+
+
+def build_master_summary(
+    network_info: Dict[str, Any],
+    ff_res: FlowResult,
+    ek_res: FlowResult,
+    cut_res: CutResult,
+    econ_res: EconomicResult,
+    reinf_equal: ReinforcementResult,
+    reinf_milp: ReinforcementResult,
+    price_cost_rows: List[Dict[str, Any]],
+    breakeven_price: float,
+    hours_per_day: float,
+) -> Dict[str, Any]:
+    """Assemble a single machine-readable JSON summary of all verified M1–M6 results."""
+    return {
+        "project": "Project 19 — Data Network Optimization: Maximum Flow and Minimum Cut",
+        "member_1_network": {
+            "nodes": network_info["num_nodes"],
+            "arcs": network_info["num_arcs"],
+            "layer_arc_counts": network_info["layer_arc_counts"],
+            "is_dag": network_info["is_dag"],
+        },
+        "member_2_ford_fulkerson": {
+            "algorithm": ff_res.algorithm,
+            "max_flow_Go_h": ff_res.max_flow,
+            "augmentations": ff_res.num_augmentations,
+            "saturated_arcs_count": len(ff_res.saturated_arcs),
+            "execution_time_ms": round(ff_res.execution_time_ms, 3),
+        },
+        "member_3_edmonds_karp_min_cut": {
+            "algorithm": ek_res.algorithm,
+            "max_flow_Go_h": ek_res.max_flow,
+            "augmentations": ek_res.num_augmentations,
+            "execution_time_ms": round(ek_res.execution_time_ms, 3),
+            "min_cut_capacity_Go_h": cut_res.cut_capacity,
+            "reachable_set_X": cut_res.reachable_set,
+            "cut_arcs": [
+                {"source": u, "target": v, "capacity_Go_h": cap}
+                for u, v, cap in cut_res.cut_arcs
+            ],
+        },
+        "member_4_economic_lp": {
+            "status": econ_res.status,
+            "delivered_flow_Go_h": round(econ_res.delivered_flow, 4),
+            "selling_price_EUR_Go": econ_res.selling_price,
+            "revenue_EUR_h": round(econ_res.revenue_per_hour, 2),
+            "transport_cost_EUR_h": round(econ_res.transport_cost_per_hour, 2),
+            "margin_EUR_h": round(econ_res.margin_per_hour, 2),
+            "hours_per_day_assumption": hours_per_day,
+            "margin_EUR_day": round(econ_res.margin_per_day, 2) if econ_res.margin_per_day is not None else None,
+            "breakeven_price_EUR_Go": round(breakeven_price, 4),
+            "active_arcs": econ_res.active_arcs,
+            "saturated_arcs": econ_res.saturated_arcs,
+            "validation": econ_res.validation,
+        },
+        "member_5_reinforcement": {
+            "equal_split": {
+                "method": reinf_equal.method,
+                "initial_max_flow_Go_h": reinf_equal.initial_max_flow,
+                "new_max_flow_Go_h": reinf_equal.new_max_flow,
+                "verified_max_flow_Go_h": reinf_equal.verified_max_flow,
+                "gain_Go_h": reinf_equal.throughput_gain,
+                "gain_pct": round(reinf_equal.gain_percentage, 2),
+                "cost_EUR_day": reinf_equal.reinforcement_cost,
+                "selected_arcs": reinf_equal.selected_arcs,
+                "assumptions": reinf_equal.assumptions,
+            },
+            "milp": {
+                "method": reinf_milp.method,
+                "status": reinf_milp.status,
+                "initial_max_flow_Go_h": reinf_milp.initial_max_flow,
+                "new_max_flow_Go_h": reinf_milp.new_max_flow,
+                "verified_max_flow_Go_h": reinf_milp.verified_max_flow,
+                "gain_Go_h": reinf_milp.throughput_gain,
+                "gain_pct": round(reinf_milp.gain_percentage, 2),
+                "cost_EUR_day": reinf_milp.reinforcement_cost,
+                "selected_arcs": reinf_milp.selected_arcs,
+                "assumptions": reinf_milp.assumptions,
+            },
+        },
+        "member_6_sensitivity": {
+            "price_and_cost_scenarios": price_cost_rows,
+            "notes": [
+                "Capacities are static within each run; shocks operate on fresh copies.",
+                "Reinforcement grid sweep explores source-layer arcs (S -> D*) in 20 Go/h steps.",
+            ],
+        },
+    }

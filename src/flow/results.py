@@ -1,58 +1,87 @@
+"""Shared result dataclasses across Members 1 through 6."""
 
-import pandas as pd
-import os
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Optional, Tuple
 
 
-def export_flow_results(G, results, output_dir="results"):
+@dataclass
+class AugmentationRecord:
+    """Single augmenting-path iteration record."""
 
-    os.makedirs(output_dir, exist_ok=True)
+    iteration: int
+    path: List[str]
+    bottleneck: float
+    cumulative_flow: float
 
-    # 1. Export flow on every original arc
-    arc_data = []
 
-    for (u, v), flow in results["flows"].items():
+@dataclass
+class FlowResult:
+    """Normalized maximum-flow result returned by Ford–Fulkerson and Edmonds–Karp."""
 
-        capacity = G[u][v]["capacity"]
+    algorithm: str
+    source: str
+    sink: str
+    max_flow: float
+    flows: Dict[Tuple[str, str], float]
+    residual_graph: Dict[str, Dict[str, float]]
+    augmentations: List[AugmentationRecord] = field(default_factory=list)
+    saturated_arcs: List[Tuple[str, str]] = field(default_factory=list)
+    execution_time_ms: float = 0.0
+    unit: str = "Go/h"
 
-        arc_data.append({
-            "source": u,
-            "target": v,
-            "capacity": capacity,
-            "flow": flow,
-            "remaining_capacity": capacity - flow
-        })
+    @property
+    def num_augmentations(self) -> int:
+        return len(self.augmentations)
 
-    pd.DataFrame(arc_data).to_csv(
-        f"{output_dir}/arc_flows.csv",
-        index=False
-    )
 
-    # 2. Export maximum flow summary
-    summary = pd.DataFrame([{
-        "source": results.get("source", "S"),
-        "sink": results.get("sink", "T"),
-        "maximum_flow": results["max_flow"]
-    }])
+@dataclass
+class CutResult:
+    """Minimum s-t cut derived from residual reachability."""
 
-    summary.to_csv(
-        f"{output_dir}/maximum_flow.csv",
-        index=False
-    )
+    source: str
+    sink: str
+    reachable_set: List[str]
+    unreachable_set: List[str]
+    cut_arcs: List[Tuple[str, str, float]]
+    cut_capacity: float
+    unit: str = "Go/h"
 
-    # 3. Export augmenting paths
-    paths_data = []
 
-    for i, step in enumerate(results["augmenting_paths"], start=1):
+@dataclass
+class EconomicResult:
+    """Economic LP optimization result (Member 4)."""
 
-        paths_data.append({
-            "iteration": i,
-            "path": " -> ".join(step["path"]),
-            "bottleneck": step["bottleneck"]
-        })
+    status: str
+    success: bool
+    delivered_flow: float
+    selling_price: float
+    cost_factor: float
+    revenue_per_hour: float
+    transport_cost_per_hour: float
+    margin_per_hour: float
+    hours_per_day: Optional[float]
+    margin_per_day: Optional[float]
+    flows: Dict[Tuple[str, str], float]
+    active_arcs: int
+    saturated_arcs: int
+    validation: Dict[str, bool] = field(default_factory=dict)
 
-    pd.DataFrame(paths_data).to_csv(
-        f"{output_dir}/augmenting_paths.csv",
-        index=False
-    )
 
-    print("Results successfully exported!")
+@dataclass
+class ReinforcementResult:
+    """Capacity reinforcement optimization result (Member 5)."""
+
+    method: str
+    status: str
+    initial_max_flow: float
+    new_max_flow: float
+    throughput_gain: float
+    gain_percentage: float
+    selected_arcs: List[Dict[str, Any]]
+    total_added_capacity: float
+    reinforcement_cost: float
+    budget: float
+    verified_max_flow: float
+    assumptions: Dict[str, Any] = field(default_factory=dict)

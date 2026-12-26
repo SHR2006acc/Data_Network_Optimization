@@ -1,14 +1,9 @@
-<<<<<<< HEAD
-numpy>=2.1
-scipy>=1.14
-matplotlib>=3.9
-streamlit>=1.40
-pytest>=8.3
-=======
-numpy
-pandas
-networkx
-scipy
-matplotlib
-pytest
->>>>>>> d284e5931f0f9408defd6967b7da31eec83a7bc1
+networkx>=3.0
+numpy>=1.24
+scipy>=1.11
+pandas>=2.0
+matplotlib>=3.7
+pytest>=7.4
+jupyter>=1.0
+nbformat>=5.9
+streamlit>=1.30
