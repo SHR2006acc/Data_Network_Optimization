@@ -35,13 +35,13 @@ with st.sidebar:
     command = st.selectbox(
         "Analysis Stage",
         [
-            "Complete Pipeline (M1 -> M6)",
-            "M1 · Validate Network",
-            "M2 · Ford–Fulkerson (DFS)",
-            "M3 · Edmonds–Karp (BFS) & Min-Cut",
-            "M4 · Economic Optimization (LP)",
-            "M5 · Capacity Reinforcement (Equal-Split & MILP)",
-            "M6 · Sensitivity Analysis",
+            "Complete Pipeline",
+            "Htalal Mohamed Rayan · Validate Network",
+            "Marouan Ahem · Ford–Fulkerson (DFS)",
+            "Koukab Wiam · Edmonds–Karp (BFS) & Min-Cut",
+            "Akioud Rayan · Economic Optimization (LP)",
+            "Harir Ibtissam · Capacity Reinforcement (Equal-Split & MILP)",
+            "Ilyasse Makaoui · Sensitivity Analysis",
         ],
     )
     run_btn = st.button("Run Analysis", type="primary")
@@ -52,7 +52,7 @@ def execute_view(cmd: str, net_path: Path, params_path: Path) -> None:
     G = load_graph(net_path)
     edges = load_edges(net_path)
 
-    if cmd == "Complete Pipeline (M1 -> M6)":
+    if cmd == "Complete Pipeline":
         summary = run_all(net_path, params_path, RESULTS_DIR, FIGURES_DIR)
         st.success("Full pipeline completed. Verified CSV/JSON outputs written to results/ and figures/.")
         c1, c2, c3, c4 = st.columns(4)
@@ -64,7 +64,7 @@ def execute_view(cmd: str, net_path: Path, params_path: Path) -> None:
         for fig in sorted(FIGURES_DIR.glob("*.png")):
             st.image(str(fig), caption=fig.stem.replace("_", " ").title())
 
-    elif cmd == "M1 · Validate Network":
+    elif cmd == "Htalal Mohamed Rayan · Validate Network":
         report = validate_network(G, params)
         info = analyze_network(G, params.source, params.sink)
         if report.is_valid:
@@ -73,7 +73,7 @@ def execute_view(cmd: str, net_path: Path, params_path: Path) -> None:
             st.error(f"Validation errors: {report.errors}")
         st.json(info)
 
-    elif cmd == "M2 · Ford–Fulkerson (DFS)":
+    elif cmd == "Marouan Ahem · Ford–Fulkerson (DFS)":
         res = ford_fulkerson(G, params.source, params.sink)
         st.metric("Maximum Flow (DFS)", f"{res.max_flow:.0f} Go/h", f"{res.num_augmentations} augmentations")
         st.dataframe(
@@ -85,7 +85,7 @@ def execute_view(cmd: str, net_path: Path, params_path: Path) -> None:
             )
         )
 
-    elif cmd == "M3 · Edmonds–Karp (BFS) & Min-Cut":
+    elif cmd == "Koukab Wiam · Edmonds–Karp (BFS) & Min-Cut":
         ek = edmonds_karp(G, params.source, params.sink)
         cut = find_min_cut(G, ek)
         c1, c2 = st.columns(2)
@@ -93,7 +93,7 @@ def execute_view(cmd: str, net_path: Path, params_path: Path) -> None:
         c2.metric("Minimum Cut Capacity", f"{cut.cut_capacity:.0f} Go/h", f"{len(cut.cut_arcs)} cut arcs")
         st.dataframe(pd.DataFrame([{"source": u, "target": v, "capacity_Go_h": cap} for u, v, cap in cut.cut_arcs]))
 
-    elif cmd == "M4 · Economic Optimization (LP)":
+    elif cmd == "Akioud Rayan · Economic Optimization (LP)":
         econ = solve_economic(G, params)
         c1, c2, c3 = st.columns(3)
         c1.metric("Delivered Flow", f"{econ.delivered_flow:.0f} Go/h")
@@ -109,7 +109,7 @@ def execute_view(cmd: str, net_path: Path, params_path: Path) -> None:
             }
         )
 
-    elif cmd == "M5 · Capacity Reinforcement (Equal-Split & MILP)":
+    elif cmd == "Harir Ibtissam · Capacity Reinforcement (Equal-Split & MILP)":
         eq_res, _ = solve_reinforcement_equal_split(G, params)
         milp_res = solve_reinforcement_milp(G, params)
         c1, c2 = st.columns(2)
