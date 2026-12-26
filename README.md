@@ -10,7 +10,7 @@
 | Name | Role & Deliverables |
 |---|---|
 | **Htalal Mohamed Rayan** | Network data, layered DAG modeling, validation & topology visualization (`src/config.py`, `src/data_loader.py`, `src/network.py`, `src/validation.py`) |
-| **Marouan Ahem** | Iterative DFS Ford–Fulkerson solver, flow validation & unit tests (`src/flow/ford_fulkerson.py`, `tests/test_ford_fulkerson.py`) |
+| **Marouan Ahmed** | Iterative DFS Ford–Fulkerson solver, flow validation & unit tests (`src/flow/ford_fulkerson.py`, `tests/test_ford_fulkerson.py`) |
 | **Koukab Wiam** | BFS Edmonds–Karp solver & residual-graph minimum cut (`src/flow/edmonds_karp.py`, `src/flow/min_cut.py`) |
 | **Akioud Rayan** | Economic LP optimization via SciPy/HiGHS & Jupyter walkthrough (`src/economic_model.py`, `notebooks/member_4.ipynb`) |
 | **Harir Ibtissam** | Capacity reinforcement: equal-split heuristic & exact MILP (`src/reinforcement.py`) |
@@ -33,10 +33,10 @@ data-network-optimization/
 │   ├── config.py                   # ProjectParameters dataclass and canonical paths
 │   ├── data_loader.py              # Htalal Mohamed Rayan: validated CSV/JSON loader
 │   ├── network.py                  # Htalal Mohamed Rayan: layered DAG topology analysis
-│   ├── validation.py               # Htalal Mohamed Rayan & Marouan Ahem: network & flow checks
+│   ├── validation.py               # Htalal Mohamed Rayan & Marouan Ahmed: network & flow checks
 │   ├── flow/
 │   │   ├── results.py              # Shared typed result dataclasses
-│   │   ├── ford_fulkerson.py       # Marouan Ahem: iterative DFS Ford–Fulkerson solver
+│   │   ├── ford_fulkerson.py       # Marouan Ahmed: iterative DFS Ford–Fulkerson solver
 │   │   ├── edmonds_karp.py         # Koukab Wiam: BFS Edmonds–Karp solver
 │   │   └── min_cut.py              # Koukab Wiam: residual reachability minimum cut
 │   ├── economic_model.py           # Akioud Rayan: SciPy/HiGHS economic LP optimization
@@ -84,7 +84,7 @@ Open `presentation/index.html` directly in any modern browser for the interactiv
 | Stage | Author | Method | Verified Output |
 |---|---|---|---|
 | Network | Htalal Mohamed Rayan | Directed 5-layer DAG (`S -> D -> K -> V -> T`) | 30 nodes, 113 arcs (`5`, `32`, `65`, `11`) |
-| Max Flow (DFS) | Marouan Ahem | Ford–Fulkerson (`O(E · |f*|)`) | **379 Go/h** (+154 Go/h over 225 Go/h contract) |
+| Max Flow (DFS) | Marouan Ahmed | Ford–Fulkerson (`O(E · \|f*\|)`) | **379 Go/h** (+154 Go/h over 225 Go/h contract) |
 | Max Flow (BFS) & Cut | Koukab Wiam | Edmonds–Karp (`O(V · E²)`) + residual cut | **379 Go/h** in 15 augmentations; min-cut `X = {S}` (5 arcs, capacity 379 Go/h) |
 | Economic LP | Akioud Rayan | SciPy / HiGHS LP (113 vars, 28 conservation eqs) | Delivery **225 Go/h**, cost **6,560 €/h**, revenue **5,625 €/h**, margin **−935 €/h** (−22,440 €/day at 24 h/day) |
 | Reinforcement | Harir Ibtissam | Equal-split (100+100) & Exact MILP (HiGHS) | **579 Go/h** (+200 Go/h, +52.77%) for **8,000 €/day** on 2 source-cut arcs |

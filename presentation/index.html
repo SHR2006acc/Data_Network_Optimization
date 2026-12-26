@@ -279,7 +279,7 @@
           <p class="lead">Étude complète d’un réseau de transport orienté en cinq couches — de la modélisation topologique jusqu’au renforcement MILP et à l’analyse de sensibilité.</p>
           <div class="roster">
             <div><strong>Htalal Mohamed Rayan</strong><span>Modélisation &amp; validation</span></div>
-            <div><strong>Marouan Ahem</strong><span>Ford–Fulkerson (DFS)</span></div>
+            <div><strong>Marouan Ahmed</strong><span>Ford–Fulkerson (DFS)</span></div>
             <div><strong>Koukab Wiam</strong><span>Edmonds–Karp &amp; coupe min.</span></div>
             <div><strong>Akioud Rayan</strong><span>Modèle économique PL</span></div>
             <div><strong>Harir Ibtissam</strong><span>Renforcement (MILP)</span></div>
@@ -342,7 +342,7 @@
       <section class="slide" data-mode="dfs" data-member="1">
         <div class="graph-caption"><span id="dfsTitle">Animation DFS — <strong>Chemins augmentants réels</strong></span><span id="dfsMeta" class="mono">Itération 01 / 20</span></div>
         <div class="col-left">
-          <div class="kicker flow"><b>Marouan Ahem</b> &bull; Algorithme de Ford–Fulkerson (DFS)</div>
+          <div class="kicker flow"><b>Marouan Ahmed</b> &bull; Algorithme de Ford–Fulkerson (DFS)</div>
           <h2>Augmenter le flot pas à pas sur le graphe résiduel.</h2>
           <p class="lead">À chaque itération, un parcours en profondeur (DFS) cherche un chemin augmentant de <b>S</b> à <b>T</b> de capacité résiduelle positive, puis met à jour les arcs directs et inverses.</p>
           <div class="fml-block flow">
@@ -361,7 +361,7 @@
       <section class="slide" data-mode="dfs_final" data-member="1">
         <div class="graph-caption"><span>État final Ford–Fulkerson — <strong>Arcs actifs et saturés</strong></span><span class="mono">Flot = 379 Go/h &bull; Écart NetworkX = 0</span></div>
         <div class="col-left">
-          <div class="kicker flow"><b>Marouan Ahem</b> &bull; Résultats &amp; complexité</div>
+          <div class="kicker flow"><b>Marouan Ahmed</b> &bull; Résultats &amp; complexité</div>
           <h2>379 Go/h atteints en 20 augmentations DFS.</h2>
           <p class="lead">Le débit maximal dépasse de <b>+154 Go/h</b> l'exigence contractuelle minimale de 225 Go/h. La solution satisfait exactement les trois axiomes d'un flot réalisable.</p>
           <div class="kv-row">
@@ -599,7 +599,7 @@
           <h2>Six modules intégrés, trois recommandations prioritaires.</h2>
           <div class="arch-grid">
             <div class="arch-item"><div class="idx">Htalal Mohamed Rayan</div><h3>Données &amp; graphe</h3><code>src/data_loader.py &bull; validation.py</code><p>Chargement unique, validation stricte des 30 nœuds et 113 arcs.</p></div>
-            <div class="arch-item"><div class="idx">Marouan Ahem</div><h3>Ford–Fulkerson</h3><code>src/flow/ford_fulkerson.py</code><p>DFS itératif déterministe : 379 Go/h en 20 augmentations.</p></div>
+            <div class="arch-item"><div class="idx">Marouan Ahmed</div><h3>Ford–Fulkerson</h3><code>src/flow/ford_fulkerson.py</code><p>DFS itératif déterministe : 379 Go/h en 20 augmentations.</p></div>
             <div class="arch-item"><div class="idx">Koukab Wiam</div><h3>Edmonds–Karp &amp; coupe</h3><code>edmonds_karp.py &bull; min_cut.py</code><p>BFS (15 itérations) et certificat de coupe {S} = 379 Go/h.</p></div>
             <div class="arch-item"><div class="idx">Akioud Rayan</div><h3>Modèle économique</h3><code>src/economic_model.py &bull; member_4.ipynb</code><p>PL SciPy/HiGHS : 225 Go/h, coût 6 560 €/h, marge &minus;935 €/h.</p></div>
             <div class="arch-item"><div class="idx">Harir Ibtissam</div><h3>Renforcement</h3><code>src/reinforcement.py</code><p>Partage égal et MILP exact (HiGHS) : 579 Go/h (+52,77 %).</p></div>
@@ -661,7 +661,7 @@ const DATA = {"nodes":["D01","D02","D03","D04","D05","K01","K02","K03","K04","K0
   const nav = document.getElementById('nav');
   const members = [
     { name: 'Htalal Mohamed Rayan', slides: [1, 2] },
-    { name: 'Marouan Ahem', slides: [3, 4] },
+    { name: 'Marouan Ahmed', slides: [3, 4] },
     { name: 'Koukab Wiam', slides: [5, 6, 7] },
     { name: 'Akioud Rayan', slides: [8, 9, 10] },
     { name: 'Harir Ibtissam', slides: [11, 12] },

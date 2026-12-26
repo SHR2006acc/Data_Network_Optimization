@@ -37,7 +37,7 @@ with st.sidebar:
         [
             "Complete Pipeline",
             "Htalal Mohamed Rayan · Validate Network",
-            "Marouan Ahem · Ford–Fulkerson (DFS)",
+            "Marouan Ahmed · Ford–Fulkerson (DFS)",
             "Koukab Wiam · Edmonds–Karp (BFS) & Min-Cut",
             "Akioud Rayan · Economic Optimization (LP)",
             "Harir Ibtissam · Capacity Reinforcement (Equal-Split & MILP)",
@@ -73,7 +73,7 @@ def execute_view(cmd: str, net_path: Path, params_path: Path) -> None:
             st.error(f"Validation errors: {report.errors}")
         st.json(info)
 
-    elif cmd == "Marouan Ahem · Ford–Fulkerson (DFS)":
+    elif cmd == "Marouan Ahmed · Ford–Fulkerson (DFS)":
         res = ford_fulkerson(G, params.source, params.sink)
         st.metric("Maximum Flow (DFS)", f"{res.max_flow:.0f} Go/h", f"{res.num_augmentations} augmentations")
         st.dataframe(
