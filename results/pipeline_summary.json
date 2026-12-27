@@ -16,13 +16,13 @@
     "max_flow_Go_h": 379.0,
     "augmentations": 20,
     "saturated_arcs_count": 15,
-    "execution_time_ms": 0.438
+    "execution_time_ms": 0.439
   },
   "member_3_edmonds_karp_min_cut": {
     "algorithm": "Edmonds-Karp (BFS)",
     "max_flow_Go_h": 379.0,
     "augmentations": 15,
-    "execution_time_ms": 0.506,
+    "execution_time_ms": 0.505,
     "min_cut_capacity_Go_h": 379.0,
     "reachable_set_X": [
       "S"
