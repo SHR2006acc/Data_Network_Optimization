@@ -5,10 +5,12 @@
 \usepackage[french]{babel}
 \usepackage[a4paper,margin=2.2cm,headheight=14pt]{geometry}
 \usepackage{amsmath,amssymb}
+\usepackage{eurosym}
 \usepackage{booktabs}
 \usepackage{array}
 \usepackage{longtable}
 \usepackage{graphicx}
+\graphicspath{{figures/}{../figures/}}
 \usepackage{float}
 \usepackage{xcolor}
 \usepackage{tcolorbox}
@@ -179,7 +181,7 @@ Chaque sommet est caract\'eris\'e par sa distance en nombre d'arcs depuis $S$ :
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.95\textwidth]{../figures/network_structure.png}
+  \includegraphics[width=0.95\textwidth]{network_structure.png}
   \caption{Structure orient\'ee acyclique du r\'eseau en cinq niveaux (30 n\oe uds, 113 arcs).}
   \label{fig:network}
 \end{figure}
@@ -244,7 +246,7 @@ Sur le r\'eseau du projet, Edmonds--Karp atteint exactement \textbf{379 Go/h en 
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.95\textwidth]{../figures/max_flow_min_cut.png}
+  \includegraphics[width=0.95\textwidth]{max_flow_min_cut.png}
   \caption{Flot maximal (379 Go/h) et mise en \'evidence des 5 arcs de la coupe minimale.}
   \label{fig:mincut}
 \end{figure}
@@ -311,7 +313,7 @@ Le mod\`ele est construit matriciellement ($A_{\text{eq}} \in \mathbb{R}^{28\tim
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.95\textwidth]{../figures/economic_routing.png}
+  \includegraphics[width=0.95\textwidth]{economic_routing.png}
   \caption{Routage \'economique optimal : 25 arcs actifs \`a bas co\^ut acheminant exactement 225 Go/h.}
   \label{fig:econ}
 \end{figure}
@@ -357,7 +359,7 @@ Le MILP (r\'esolu avec \texttt{scipy.optimize.milp} / HiGHS) et l'\'enum\'eratio
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.78\textwidth]{../figures/reinforcement_comparison.png}
+  \includegraphics[width=0.78\textwidth]{reinforcement_comparison.png}
   \caption{\'Evolution du d\'ebit maximal avant et apr\`es renforcement de deux arcs satur\'es.}
   \label{fig:reinf}
 \end{figure}
@@ -389,7 +391,7 @@ Chaque sc\'enario est r\'esolu sur une copie du r\'eseau via le mod\`ele PL de r
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.82\textwidth]{../figures/margin_vs_price.png}
+  \includegraphics[width=0.82\textwidth]{margin_vs_price.png}
   \caption{Sensibilit\'e de la marge horaire et du d\'ebit livr\'e au prix de vente (seuil \`a 29,16 \euro/Go).}
   \label{fig:sens}
 \end{figure}
